@@ -227,6 +227,32 @@
               <img id="qr-instalacion" class="qr" alt="Código QR para descargar la app">
             </div>
 
+            <div id="iphone" class="instalacion">
+              <div>
+                <h2>Usar un iPhone</h2>
+                <p class="ayuda">
+                  Hacen falta dos pasos, una sola vez por iPhone. Con el
+                  iPhone en la misma red WiFi que esta PC:
+                </p>
+                <ol class="ayuda">
+                  <li>En Safari, abrí <a href="/ca.crt">este certificado</a>
+                    y tocá Permitir. Después, en Ajustes, tocá «Perfil
+                    descargado» e Instalar.</li>
+                  <li>En Ajustes &rarr; General &rarr; Información &rarr;
+                    Ajustes de confianza de certificados, activá la confianza
+                    en «Control de Stock (autoridad propia)».</li>
+                  <li>En Safari, abrí <strong id="direccion-iphone"></strong>,
+                    tocá Compartir &rarr; Agregar a pantalla de inicio, y abrí
+                    la app desde el ícono.</li>
+                  <li>Dentro de esa app, escaneá el QR del operario (abajo).</li>
+                </ol>
+                <p class="ayuda">
+                  Conviene reservar la IP de esta PC en el router: si cambia,
+                  hay que volver a agregar la app a la pantalla de inicio.
+                </p>
+              </div>
+            </div>
+
             <h2>Operarios</h2>
             <form id="form-operario">
               <input id="nombre-operario" placeholder="Nombre y apellido" required>

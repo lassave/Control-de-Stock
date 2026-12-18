@@ -844,6 +844,9 @@ async function guardarSectores() {
 }
 
 async function cargarInstalacion() {
+  const iphone = await pedir("/api/iphone");
+  // Por textContent: aunque la IP la arma el servidor, no es HTML.
+  $("#direccion-iphone").textContent = iphone.url;
   const estado = await pedir("/api/instalacion");
   $("#instalacion").classList.toggle("oculta", !estado.disponible);
   // El `src` va acá y no en el HTML. Un `src` fijo se descarga aunque el

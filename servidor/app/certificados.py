@@ -23,6 +23,9 @@ from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 DIAS_DE_VALIDEZ_SERVIDOR = 800
 ANIOS_DE_VALIDEZ_AUTORIDAD = 10
 
+# Al lado de la base y fuera de git (ver .gitignore).
+CARPETA_POR_DEFECTO = Path(__file__).parent.parent / "certificados"
+
 AUTORIDAD_CRT = "autoridad.crt"
 AUTORIDAD_KEY = "autoridad.key"
 SERVIDOR_CRT = "servidor.crt"

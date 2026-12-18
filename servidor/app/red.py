@@ -7,6 +7,8 @@ Duplicarla haría que un día muestren direcciones distintas.
 
 import socket
 
+PUERTO_HTTPS = 8443
+
 
 def ip_local():
     """La IP de esta máquina en la red local.

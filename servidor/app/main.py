@@ -7,7 +7,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import db
+from app import certificados, db
 from app.api import auth, dispositivos, panel
 
 RUTA_PANEL = Path(__file__).parent.parent / "panel"
@@ -64,6 +64,25 @@ def crear_app(ruta_db=None):
             panel.RUTA_APK,
             media_type=panel.MEDIA_APK,
             filename="control-de-stock.apk",
+        )
+
+    @app.get("/ca.crt")
+    def descargar_autoridad():
+        """La autoridad propia, para que el iPhone confíe en el servidor.
+
+        Sin login a propósito: el iPhone todavía no confía en nada. Se publica
+        solo el certificado; la clave no sale nunca de la carpeta de claves.
+        """
+        ruta = certificados.CARPETA_POR_DEFECTO / certificados.AUTORIDAD_CRT
+        if not ruta.exists():
+            raise HTTPException(
+                status_code=404,
+                detail="Todavía no hay certificado: arrancá el servidor y volvé a probar",
+            )
+        return FileResponse(
+            ruta,
+            media_type="application/x-x509-ca-cert",
+            filename="control-de-stock.crt",
         )
 
     # El panel se monta al final y en la raíz: cualquier ruta que no haya

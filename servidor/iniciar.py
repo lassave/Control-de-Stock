@@ -1,18 +1,12 @@
 """Arranque del servidor con la dirección visible para los celulares."""
 
 import asyncio
-from pathlib import Path
-
 import uvicorn
 
 from app import certificados
-from app.red import ip_local, ips_locales
+from app.red import PUERTO_HTTPS, ip_local, ips_locales
 
 PUERTO = 8000
-PUERTO_HTTPS = 8443
-
-# La autoridad propia y las claves viven al lado de la base y no entran a git.
-CARPETA_CERTIFICADOS = Path(__file__).parent / "certificados"
 
 # 127.0.0.1 y no «localhost»: en Windows, localhost resuelve primero a ::1 y
 # el servidor escucha en IPv4. La dirección numérica abre siempre, y esta
@@ -46,7 +40,7 @@ async def servir():
     así que abrirla dos veces solo pelearía por el archivo.
     """
     crt, key = certificados.emitir_certificado_servidor(
-        CARPETA_CERTIFICADOS, ips_locales()
+        certificados.CARPETA_POR_DEFECTO, ips_locales()
     )
     http = uvicorn.Server(
         uvicorn.Config("app.main:app", host="0.0.0.0", port=PUERTO, log_level="warning")

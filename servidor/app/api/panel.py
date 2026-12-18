@@ -523,6 +523,12 @@ def ver_novedades():
     return novedades.leer(RUTA_NOVEDADES.read_text(encoding="utf-8"))
 
 
+@router.get("/iphone")
+def direccion_del_iphone():
+    """Dónde abre el iPhone la web del celular (HTTPS, puerto propio)."""
+    return {"url": f"https://{red.ip_local()}:{red.PUERTO_HTTPS}/m"}
+
+
 @router.get("/instalacion/qr")
 def qr_de_instalacion(request: Request):
     if not RUTA_APK.exists():
