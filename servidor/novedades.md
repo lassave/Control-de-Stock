@@ -7,6 +7,13 @@
   después de correr "Publicar app.bat".
 -->
 
+## 2026-12-18 · web para iPhone
+
+- Ahora se puede contar con un iPhone: el panel trae la guía para instalar la web del celular en la pantalla de inicio.
+- Funciona como la app de Android: «Lo mío», escaneo con la cámara, conteo a mano o buscando, y sigue andando sin señal.
+- Todavía no permite dar de alta un código nuevo ni anular un conteo desde el iPhone: eso se hace desde el panel.
+- Conviene reservar la IP de la PC en el router, para que la web instalada no pierda la dirección.
+
 ## 2026-08-22 · build 226
 
 - Botón de linterna en la pantalla de escaneo, para contar en depósitos oscuros.

@@ -18,6 +18,10 @@ por ruta.**
 # Un archivo puntual
 .\servidor\.venv\Scripts\python.exe -m pytest .\servidor\tests\test_tablero.py -v --rootdir .\servidor
 
+# Tests de la web del celular (JavaScript puro, sin dependencias). Se corren
+# desde su carpeta: con Node 24, `node --test pruebas` no encuentra el directorio.
+cd .\servidor\movil; node --test; cd ..\..
+
 # Levantar el servidor como lo hace el cliente
 .\"Iniciar servidor.bat"          # 127.0.0.1:8000 y la IP de la red
 ```
@@ -58,9 +62,21 @@ servidor/app/repos/       hablan con la base (SQL directo, sin ORM)
 servidor/app/servicios/   reglas de negocio, se prueban sin levantar nada
 servidor/app/api/         panel.py, dispositivos.py y auth.py
 servidor/panel/           HTML/CSS/JS sin dependencias
+servidor/movil/           la web instalable para iPhone (/m): nucleo/ lógica
+                          pura con tests, datos/ almacén y red, ui/ pantallas,
+                          camara/ escáner, vendor/ zxing-wasm incluido
+servidor/certificados/    autoridad propia y certificado del servidor (no va a git)
 docs/superpowers/specs/   diseños aprobados
 docs/superpowers/plans/   planes de implementación
 ```
+
+La web del celular (`servidor/movil/`) copia el comportamiento de la app de
+Android —`PlanDeSincronizacion`, `ListaAsignada`, `ReglasDeCarga`—: si cambia
+una regla de un lado, cambia en el otro. Sirve por HTTPS en el 8443 con un
+certificado de una autoridad propia que cada iPhone instala una vez; si tocás
+`servidor/movil/`, agregá el archivo nuevo a `ARCHIVOS` en `sw.js` (un test avisa
+si falta) y subí `CACHE` si cambia la lista. Nada se baja de internet: el
+decodificador de códigos va en `vendor/`.
 
 La lógica vive en los servicios y se prueba sin servidor. Los routers solo
 traducen HTTP.

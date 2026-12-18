@@ -84,6 +84,45 @@ celular solo acepta los SKU que le marcaron: escanear cualquier otro avisa
 con un cartel («No corresponde a este conteo») sin bloquear la app y sin
 ofrecer darlo de alta, porque el artículo ya existe.
 
+## Usar un iPhone
+
+El iPhone no tiene la app de Android: usa una **web instalable** que sirve el
+mismo servidor, en `https://<IP de la PC>:8443/m`. Hace lo mismo que la app —
+vincularse con el QR del operario, ver «Lo mío», contar escaneando, a mano o
+buscando, y sincronizar— y sigue funcionando sin señal: lo que se cuenta queda
+guardado en el teléfono y sube solo cuando vuelve la red.
+
+Safari solo deja usar la cámara y trabajar sin señal en páginas con HTTPS, y en
+una red local no hay un certificado «oficial» que lo dé. Por eso el servidor
+crea su propia autoridad la primera vez que arranca (carpeta
+`servidor/certificados/`, no está en git) y cada iPhone tiene que **confiar en
+ella una sola vez**. El panel (solapa **Operarios**, bloque «Usar un iPhone»)
+trae la guía paso a paso:
+
+1. Con el iPhone en la misma WiFi, abrir en Safari el enlace al certificado del
+   panel y tocar **Permitir**. En Ajustes, tocar «Perfil descargado» e
+   **Instalar**.
+2. En Ajustes → General → Información → **Ajustes de confianza de
+   certificados**, activar «Control de Stock (autoridad propia)».
+3. En Safari abrir la dirección `https://<IP>:8443/m` (la muestra la ventana
+   negra y el panel), tocar **Compartir → Agregar a pantalla de inicio** y
+   abrirla **desde ese ícono**.
+4. Dentro de esa app, escanear el QR del operario.
+
+El orden importa: en iPhone, Safari y la app de la pantalla de inicio **no
+comparten datos**, así que hay que vincular desde el ícono, no desde Safari.
+
+**Reservá la IP de la PC en el router.** La web instalada queda atada a esa
+dirección: si la PC cambia de IP hay que volver a agregarla a la pantalla de
+inicio y vincular de nuevo. El servidor, en cambio, regenera solo su
+certificado en cada arranque con las IP que tenga en ese momento, así que no
+hay que tocar nada del lado de la PC.
+
+Lo que todavía **no** tiene la web del iPhone: el alta rápida de un código que
+no está en el maestro (el celular avisa que no corresponde y hay que cargarlo
+desde el panel) y la anulación de un conteo (las correcciones se hacen desde
+el panel).
+
 ## La base de datos
 
 Todo vive en `servidor/inventario.db`. Copiar ese archivo respalda el
