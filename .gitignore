@@ -43,3 +43,4 @@ desktop.ini
 
 # Autoridad propia y claves HTTPS del servidor (nunca al repositorio)
 servidor/certificados/
+servidor/copias/

@@ -142,3 +142,20 @@ pytest tests/ -v
 Las cantidades se guardan como enteros en milésimas y los importes en
 centavos. Sumar decimales en punto flotante acumula error, y un inventario
 suma miles de veces.
+
+## Actualizar el servidor de producción
+
+El desarrollo se hace en una PC y se trabaja en otra: el **servidor**. Entre
+las dos va GitHub.
+
+1. En la PC de desarrollo, con todo guardado en `master`: doble clic en
+   **Subir a produccion.bat**. Corre las pruebas y, si pasan, sube.
+2. En el servidor: cerrar la ventana negra de «Iniciar servidor», doble clic
+   en **Actualizar servidor.bat** (guarda antes una copia de la base en
+   `servidor\copias\` y baja lo nuevo) y después en **Iniciar servidor.bat**.
+
+El servidor necesita Git instalado y haber clonado el repositorio una vez
+(`git clone https://github.com/lassave/Control-de-Stock.git`). La base, los
+certificados y el APK no viajan por GitHub: cada servidor tiene los suyos.
+Si una actualización trae un cambio de esquema de la base, se dice en
+`CLAUDE.md` y hay que migrar antes de iniciar.
