@@ -23,13 +23,16 @@ export function crearAlmacen(adaptador) {
     asignacion: () => leer("asignacion"),
     guardarAsignacion: (a) => escribir("asignacion", a),
 
-    async agregarConteo(evento) {
+    // `meta` guarda lo que la lista necesita y el evento no lleva: a qué artículo y a
+    // qué pasada pertenece el conteo.
+    async agregarConteo(evento, meta = {}) {
       // El uuid es la clave: agregar dos veces lo mismo no duplica.
       if (await adaptador.leer(CONTEOS, evento.uuid)) return;
       const existentes = await adaptador.todos(CONTEOS);
       const orden = existentes.reduce((mayor, c) => Math.max(mayor, c.orden), 0) + 1;
       await adaptador.escribir(CONTEOS, evento.uuid, {
         evento, estadoSync: "pendiente", motivoRechazo: null, orden,
+        articuloId: meta.articuloId ?? null, pasadaId: meta.pasadaId ?? null,
       });
     },
 
@@ -37,7 +40,9 @@ export function crearAlmacen(adaptador) {
       const todos = await adaptador.todos(CONTEOS);
       return todos
         .sort((a, b) => a.orden - b.orden)
-        .map(({ evento, estadoSync, motivoRechazo }) => ({ evento, estadoSync, motivoRechazo }));
+        .map(({ evento, estadoSync, motivoRechazo, articuloId, pasadaId }) => ({
+          evento, estadoSync, motivoRechazo, articuloId, pasadaId,
+        }));
     },
 
     async marcarConteo(uuid, estadoSync, motivoRechazo = null) {

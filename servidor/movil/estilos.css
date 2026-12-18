@@ -8,3 +8,20 @@ h1 { font-size: 1.4rem; margin: 0 0 12px; }
 button { font: inherit; padding: 14px 18px; border-radius: 12px; border: 0; background: #1F4E79; color: #fff; width: 100%; margin: 6px 0; }
 button.secundario { background: #888; }
 .pin { font: inherit; padding: 12px; width: 100%; box-sizing: border-box; margin: 4px 0 10px; }
+.encabezado { margin-bottom: 8px; }
+.detalle { opacity: .7; margin: 2px 0 8px; }
+.fila { display: flex; gap: 8px; align-items: stretch; }
+.fila .campo { flex: 1; }
+.campo, .cantidad { font: inherit; padding: 12px; width: 100%; box-sizing: border-box; margin: 4px 0; border-radius: 10px; border: 1px solid #999; }
+.cantidad { font-size: 1.6rem; text-align: center; }
+button.chico { width: auto; margin: 4px 0; }
+button.pendientes { background: #B26A00; }
+button.al-dia { background: #2E7D32; }
+.error { color: #C62828; min-height: 1.2em; }
+.ubicacion { margin: 10px 0; }
+.ubicacion summary { font-weight: 600; padding: 8px 0; }
+.renglon { display: block; text-align: left; background: transparent; color: inherit; border: 1px solid #999; margin: 6px 0; }
+.renglon small { display: block; opacity: .7; }
+.renglon.hecho { border-color: #2E7D32; }
+.capa { position: fixed; inset: 0; background: rgba(0, 0, 0, .6); display: flex; align-items: flex-end; z-index: 10; }
+.ficha { background: Canvas; color: CanvasText; width: 100%; box-sizing: border-box; padding: 16px 16px max(16px, env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; max-height: 90vh; overflow: auto; }

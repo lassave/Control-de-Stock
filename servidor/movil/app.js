@@ -1,31 +1,76 @@
-// Punto de entrada de la web del celular: decide qué pantalla mostrar.
+// Punto de entrada de la web del celular: decide qué pantalla mostrar y mantiene
+// viva la sincronización.
 //
-// Sin vinculación va la pantalla del QR. Con vinculación, «Lo mío» (tarea
-// siguiente). Las pantallas devuelven una función para limpiar (apagar la cámara).
+// Sin vinculación va la pantalla del QR; con vinculación, «Lo mío». Cada pantalla
+// devuelve algo para limpiar al irse (apagar la cámara).
 
 import { crearAlmacen } from "./datos/almacen.js";
 import { adaptadorIdb } from "./datos/almacen-idb.js";
+import { crearActualizador } from "./datos/actualizador.js";
+import { crearCliente } from "./datos/cliente.js";
+import { crearSincronizador } from "./datos/sincronizador.js";
+import { mostrarContar } from "./ui/pantalla-contar.js";
+import { mostrarIdentificar } from "./ui/pantalla-identificar.js";
+import { mostrarLoMio } from "./ui/pantalla-lo-mio.js";
 import { mostrarVinculacion } from "./ui/pantalla-vinculacion.js";
-import { el, montar } from "./ui/dom.js";
 
 const raiz = document.querySelector("#app");
 const almacen = crearAlmacen(adaptadorIdb());
+const sincronizadorBase = crearSincronizador({ almacen, crearCliente });
+const actualizador = crearActualizador({ almacen, crearCliente });
+
+const SEGUNDOS_ENTRE_SINCRONIZACIONES = 30;
+
 let limpiar = null;
+let pantallaActual = null;
 
-async function mostrarInicio() {
-  limpiar?.();
+// Cada vez que termina de subir, la pantalla se redibuja: sin esto, «Faltan enviar
+// 1» seguiría a la vista aunque el conteo ya haya llegado al servidor.
+const sincronizador = {
+  async sincronizar() {
+    const resultado = await sincronizadorBase.sincronizar();
+    pantallaActual?.redibujar?.();
+    return resultado;
+  },
+};
+
+async function ir(mostrar) {
+  const salida = limpiar;
   limpiar = null;
-  const vinculacion = await almacen.vinculacion();
-  const contexto = { raiz, almacen, alVincular: mostrarInicio, volver: mostrarInicio };
-
-  if (!vinculacion) {
-    limpiar = mostrarVinculacion(contexto);
-    return;
-  }
-  montar(raiz,
-    el("h1", {}, "Control de Stock"),
-    el("p", {}, `Vinculado como ${vinculacion.operario.nombre}.`),
-  );
+  salida?.();
+  const resultado = await mostrar(contexto);
+  if (typeof resultado === "function") limpiar = resultado;
+  pantallaActual = resultado;
 }
 
-mostrarInicio();
+const contexto = {
+  raiz, almacen, sincronizador, actualizador,
+  alVincular: () => inicio(),
+  volver: () => inicio(),
+  irAContar: () => ir(mostrarContar),
+  irAIdentificar: () => ir(mostrarIdentificar),
+};
+
+async function inicio() {
+  const vinculacion = await almacen.vinculacion();
+  if (!vinculacion) return ir(mostrarVinculacion);
+  await ir(mostrarLoMio);
+  // Al abrir (y al volver del fondo) se baja la asignación vigente; sin señal se
+  // sigue con la última que bajó.
+  await refrescar();
+}
+
+async function refrescar() {
+  await sincronizador.sincronizar();
+  const r = await actualizador.actualizar();
+  if (r.ok) pantallaActual?.redibujar?.();
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && pantallaActual?.redibujar) refrescar();
+});
+// Al volver la red, lo pendiente sube solo.
+window.addEventListener("online", () => sincronizador.sincronizar());
+setInterval(() => sincronizador.sincronizar(), SEGUNDOS_ENTRE_SINCRONIZACIONES * 1000);
+
+inicio();

@@ -80,3 +80,13 @@ test("desvincular borra la vinculación pero conserva los conteos pendientes", a
   assert.equal(await almacen.vinculacion(), null);
   assert.equal((await almacen.conteos()).length, 1);
 });
+
+test("un conteo guarda a qué artículo y a qué pasada pertenece", async () => {
+  const almacen = nuevo();
+
+  await almacen.agregarConteo(evento("a"), { articuloId: 7, pasadaId: 3 });
+
+  const [c] = await almacen.conteos();
+  assert.equal(c.articuloId, 7);
+  assert.equal(c.pasadaId, 3);
+});
