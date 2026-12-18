@@ -24,3 +24,23 @@ def ip_local():
         return socket.gethostbyname(socket.gethostname())
     finally:
         sock.close()
+
+
+def ips_locales():
+    """Todas las IPv4 de esta máquina que no son loopback, la principal primero.
+
+    El certificado HTTPS tiene que nombrar cada una: si la PC tiene WiFi y
+    Ethernet a la vez, el celular puede llegar por cualquiera de las dos.
+    """
+    principal = ip_local()
+    ips = [principal]
+    try:
+        for *_, direccion in socket.getaddrinfo(
+            socket.gethostname(), None, socket.AF_INET
+        ):
+            ip = direccion[0]
+            if not ip.startswith("127.") and ip not in ips:
+                ips.append(ip)
+    except OSError:
+        pass
+    return ips

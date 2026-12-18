@@ -58,3 +58,19 @@ def test_el_bat_de_arranque_usa_saltos_de_linea_de_windows():
 def test_el_bat_de_arranque_no_lleva_bom():
     """cmd interpreta el BOM como parte del primer comando y lo rechaza."""
     assert not ARRANQUE.read_bytes().startswith(b"\xef\xbb\xbf")
+
+
+def test_el_encabezado_muestra_la_direccion_del_iphone(capsys):
+    """La web del celular vive en HTTPS: sin esta línea nadie sabe dónde abrirla."""
+    iniciar.mostrar_encabezado()
+
+    salida = capsys.readouterr().out
+    assert f"https://{red.ip_local()}:{iniciar.PUERTO_HTTPS}/m" in salida
+
+
+def test_ips_locales_incluye_la_ip_principal_y_no_el_loopback():
+    ips = red.ips_locales()
+
+    assert ips[0] == red.ip_local()
+    assert all(not ipaddress.ip_address(ip).is_loopback for ip in ips)
+    assert len(ips) == len(set(ips))
