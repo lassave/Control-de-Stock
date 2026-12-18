@@ -526,7 +526,7 @@ def ver_novedades():
 @router.get("/iphone")
 def direccion_del_iphone():
     """Dónde abre el iPhone la web del celular (HTTPS, puerto propio)."""
-    return {"url": f"https://{red.ip_local()}:{red.PUERTO_HTTPS}/m"}
+    return {"url": f"https://{red.ip_local()}:{red.PUERTO_HTTPS}/m/"}
 
 
 @router.get("/instalacion/qr")

@@ -22,7 +22,7 @@ def mostrar_encabezado():
     print("=" * 56)
     print(f"  Panel:      http://{LOCAL}:{PUERTO}")
     print(f"  Celulares:  http://{ip}:{PUERTO}")
-    print(f"  iPhone:     https://{ip}:{PUERTO_HTTPS}/m")
+    print(f"  iPhone:     https://{ip}:{PUERTO_HTTPS}/m/")
     print()
     print("  Dejá esta ventana abierta mientras dure el conteo.")
     print("  Para terminar, cerrala o apretá Ctrl+C.")

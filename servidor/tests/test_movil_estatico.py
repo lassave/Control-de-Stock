@@ -135,3 +135,12 @@ def test_la_pagina_declara_el_icono_para_la_pantalla_de_inicio_del_iphone(client
 
     ruta = re.search(r'rel="apple-touch-icon" href="([^"]+)"', texto).group(1)
     assert (RUTA_MOVIL / ruta).is_file()
+
+
+def test_la_direccion_sin_barra_final_lleva_a_la_web_del_celular(cliente):
+    """«/m» sin barra caía en el panel y daba un 404 con JSON: es lo que se tipea."""
+    respuesta = cliente.get("/m", follow_redirects=False)
+
+    assert respuesta.status_code in (301, 307, 308)
+    assert respuesta.headers["location"].endswith("/m/")
+    assert cliente.get("/m").status_code == 200

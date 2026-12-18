@@ -53,4 +53,4 @@ def test_el_panel_informa_la_direccion_https_del_iphone(tmp_path, carpeta):
         respuesta = cliente.get("/api/iphone")
 
     assert respuesta.status_code == 200
-    assert respuesta.json()["url"] == f"https://{red.ip_local()}:{red.PUERTO_HTTPS}/m"
+    assert respuesta.json()["url"] == f"https://{red.ip_local()}:{red.PUERTO_HTTPS}/m/"

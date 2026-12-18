@@ -65,7 +65,7 @@ def test_el_encabezado_muestra_la_direccion_del_iphone(capsys):
     iniciar.mostrar_encabezado()
 
     salida = capsys.readouterr().out
-    assert f"https://{red.ip_local()}:{iniciar.PUERTO_HTTPS}/m" in salida
+    assert f"https://{red.ip_local()}:{iniciar.PUERTO_HTTPS}/m/" in salida
 
 
 def test_ips_locales_incluye_la_ip_principal_y_no_el_loopback():

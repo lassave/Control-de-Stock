@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import RedirectResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import certificados, db
@@ -97,6 +97,12 @@ def crear_app(ruta_db=None):
     # La web del celular va antes que el panel: el panel se monta en la raíz y
     # se tragaría cualquier ruta que no haya tomado alguien antes.
     if RUTA_MOVIL.exists():
+        # Sin esto «/m» no encuentra la montura de «/m/» y cae en el panel, que
+        # contesta un 404: justo la dirección que alguien tipea en el iPhone.
+        @app.get("/m", include_in_schema=False)
+        def movil_sin_barra():
+            return RedirectResponse("/m/")
+
         app.mount("/m", PanelQueSeRevalida(directory=RUTA_MOVIL, html=True), name="movil")
 
     # El panel se monta al final y en la raíz: cualquier ruta que no haya
