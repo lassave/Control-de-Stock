@@ -1,0 +1,11 @@
+{
+  "name": "Control de Stock",
+  "short_name": "Stock",
+  "description": "Toma de inventario con escaneo de códigos de barras",
+  "lang": "es-AR",
+  "start_url": "/m/",
+  "scope": "/m/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff"
+}

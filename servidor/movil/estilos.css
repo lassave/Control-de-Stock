@@ -1,0 +1,4 @@
+:root { color-scheme: light dark; }
+body { margin: 0; font-family: -apple-system, system-ui, sans-serif; font-size: 17px; }
+main { padding: max(16px, env(safe-area-inset-top)) 16px 16px; }
+.cargando { text-align: center; opacity: .6; }

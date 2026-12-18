@@ -1,5 +1,6 @@
 """Punto de entrada del servidor."""
 
+import mimetypes
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -11,6 +12,13 @@ from app import certificados, db
 from app.api import auth, dispositivos, panel
 
 RUTA_PANEL = Path(__file__).parent.parent / "panel"
+RUTA_MOVIL = Path(__file__).parent.parent / "movil"
+
+# En Windows el tipo de `.js` sale del registro y a veces es `text/plain`: con
+# ese tipo el navegador se niega a ejecutar un módulo y la pantalla queda en
+# blanco. Se fija acá para que no dependa de la PC que sirve.
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 RUTA_DB_POR_DEFECTO = Path(__file__).parent.parent / "inventario.db"
 
 
@@ -84,6 +92,11 @@ def crear_app(ruta_db=None):
             media_type="application/x-x509-ca-cert",
             filename="control-de-stock.crt",
         )
+
+    # La web del celular va antes que el panel: el panel se monta en la raíz y
+    # se tragaría cualquier ruta que no haya tomado alguien antes.
+    if RUTA_MOVIL.exists():
+        app.mount("/m", PanelQueSeRevalida(directory=RUTA_MOVIL, html=True), name="movil")
 
     # El panel se monta al final y en la raíz: cualquier ruta que no haya
     # tomado un router de la API cae acá como archivo estático.
