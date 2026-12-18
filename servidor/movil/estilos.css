@@ -26,3 +26,4 @@ button.al-dia { background: #2E7D32; }
 .capa { position: fixed; inset: 0; background: rgba(0, 0, 0, .6); display: flex; align-items: flex-end; z-index: 10; }
 .ficha { background: Canvas; color: CanvasText; width: 100%; box-sizing: border-box; padding: 16px 16px max(16px, env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; max-height: 90vh; overflow: auto; }
 .instalar { background: #FFF3CD; color: #5C4400; padding: 12px; border-radius: 10px; }
+[hidden] { display: none !important; }

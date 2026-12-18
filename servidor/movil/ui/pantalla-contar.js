@@ -42,14 +42,24 @@ export async function mostrarContar(contexto) {
     }
   });
 
+  // El botón aparece recién cuando la cámara arrancó y declaró tener linterna.
+  const linterna = el("button", { clase: "secundario", hidden: "" }, "Linterna");
+  linterna.addEventListener("click", async () => {
+    const prendida = await escaner.alternarLinterna();
+    linterna.textContent = prendida ? "Apagar linterna" : "Linterna";
+  });
+
   montar(raiz,
     el("h1", {}, "Contar"),
     video,
     aviso,
+    linterna,
     el("button", { clase: "secundario", alClick: volver }, "Terminar"),
   );
 
-  escaner.iniciar().catch(() => {
+  escaner.iniciar().then(() => {
+    if (escaner.linternaDisponible()) linterna.hidden = false;
+  }).catch(() => {
     aviso.textContent = "No se pudo abrir la cámara. Revisá que Safari tenga permiso para usarla en Ajustes.";
   });
 

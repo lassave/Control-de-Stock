@@ -4,6 +4,7 @@
 // decodificador incluido en el servidor: zxing-wasm, en vendor/. Nada se baja de
 // internet: durante el conteo puede no haber señal.
 
+import { linternaSoportada } from "../nucleo/linterna.js";
 import { prepareZXingModule, readBarcodes } from "../vendor/reader/index.js";
 
 // Por defecto el decodificador busca su .wasm en un CDN. Acá se lo dirigimos al
@@ -61,7 +62,30 @@ export function crearEscaner(video, alLeer, { formatos = FORMATOS_DE_PRODUCTO } 
     if (corriendo) temporizador = setTimeout(leerCuadro, MS_ENTRE_CUADROS);
   }
 
+  let linternaPrendida = false;
+
+  function pista() {
+    return flujo?.getVideoTracks?.()[0] ?? null;
+  }
+
   return {
+    linternaDisponible() {
+      try {
+        return linternaSoportada(pista()?.getCapabilities?.());
+      } catch {
+        return false;
+      }
+    },
+    // Devuelve si quedó prendida. Si el teléfono la rechaza, queda apagada.
+    async alternarLinterna() {
+      try {
+        await pista().applyConstraints({ advanced: [{ torch: !linternaPrendida }] });
+        linternaPrendida = !linternaPrendida;
+      } catch {
+        linternaPrendida = false;
+      }
+      return linternaPrendida;
+    },
     async iniciar() {
       flujo = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: "environment" } },
