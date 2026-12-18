@@ -133,3 +133,16 @@ test("una respuesta que no es JSON no es reintentable", async () => {
     (error) => error instanceof ErrorDeServidor && error.reintentable === false,
   );
 });
+
+test("un pedido que nunca contesta se corta y se trata como falta de conexión", async () => {
+  const colgado = (url, opciones) => new Promise((_, rechazar) => {
+    opciones.signal.addEventListener("abort", () => rechazar(new Error("abortado")));
+  });
+  const cliente = crearCliente("https://x", "t", colgado, { tiempoMaximoMs: 30 });
+
+  await assert.rejects(cliente.vincular(), (error) => {
+    assert.equal(error.message, "Sin conexión con el servidor. Se va a reintentar solo.");
+    assert.equal(error.reintentable, true);
+    return true;
+  });
+});

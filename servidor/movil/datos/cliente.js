@@ -82,7 +82,11 @@ function paraEnviar(evento) {
   return salida;
 }
 
-export function crearCliente(baseUrl, token, fetchFn = (...args) => fetch(...args)) {
+// Un pedido que no contesta en este tiempo se corta: sin esto, un servidor que no
+// responde deja la pantalla esperando para siempre.
+const TIEMPO_MAXIMO_MS = 20000;
+
+export function crearCliente(baseUrl, token, fetchFn = (...args) => fetch(...args), { tiempoMaximoMs = TIEMPO_MAXIMO_MS } = {}) {
   const base = String(baseUrl).replace(/\/+$/, "");
 
   async function traer(ruta, cuerpo) {
@@ -95,6 +99,9 @@ export function crearCliente(baseUrl, token, fetchFn = (...args) => fetch(...arg
 
     let respuesta;
     let texto;
+    const corte = new AbortController();
+    opciones.signal = corte.signal;
+    const temporizador = setTimeout(() => corte.abort(), tiempoMaximoMs);
     try {
       respuesta = await fetchFn(`${base}${ruta}`, opciones);
       // La lectura del cuerpo también puede cortarse: es el caso normal cuando el
@@ -104,6 +111,8 @@ export function crearCliente(baseUrl, token, fetchFn = (...args) => fetch(...arg
       throw new ErrorDeServidor("Sin conexión con el servidor. Se va a reintentar solo.", {
         estado: 0, reintentable: true,
       });
+    } finally {
+      clearTimeout(temporizador);
     }
 
     if (!respuesta.ok) throw traducir(respuesta.status, texto);

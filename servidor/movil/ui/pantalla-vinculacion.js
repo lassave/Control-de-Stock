@@ -2,6 +2,7 @@
 
 import { crearEscaner, FORMATOS_DE_QR } from "../camara/escaner.js";
 import { crearCliente } from "../datos/cliente.js";
+import { conTiempo } from "../nucleo/con-tiempo.js";
 import { leerQr } from "../nucleo/datos-del-qr.js";
 import { el, montar } from "./dom.js";
 
@@ -18,21 +19,24 @@ export function mostrarVinculacion(contexto) {
     if (!datos) return;
 
     vinculando = true;
-    aviso.textContent = "Vinculando…";
+    aviso.textContent = "Conectando con el servidor…";
     try {
       // La web usa su propio origen HTTPS: la dirección del QR es la de HTTP, que
       // desde acá no sirve (la cámara y el service worker exigen HTTPS).
       const url = location.origin;
       const respuesta = await crearCliente(url, datos.token).vincular();
-      await almacen.guardarVinculacion({
+      aviso.textContent = "Guardando en el teléfono…";
+      await conTiempo(almacen.guardarVinculacion({
         url,
         token: datos.token,
         operario: respuesta.operario,
         proyecto: respuesta.proyecto,
         pasada: respuesta.pasada,
-      });
+      }), 10000, "No se pudo guardar en el teléfono. Cerrá la app y volvé a abrirla desde el ícono.");
+      aviso.textContent = "Listo, abriendo…";
       escaner.detener();
-      alVincular();
+      // Con await: si abrir «Lo mío» falla, el error se ve en pantalla y no se pierde.
+      await alVincular();
     } catch (error) {
       aviso.textContent = error.message;
       vinculando = false;
