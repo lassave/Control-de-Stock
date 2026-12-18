@@ -33,10 +33,17 @@ export async function mostrarFicha(contexto, hallazgo) {
     const aviso = el("p", { clase: "aviso error", role: "alert" });
     const guardar = el("button", {}, "Guardar");
     let pendienteDeConfirmar = null;
+    // Un doble toque en «Guardar» no puede contar dos veces: cada conteo nace con su
+    // propio uuid, así que el servidor no los reconocería como el mismo y el stock
+    // contado se duplicaría sin que se note.
+    let guardando = false;
 
     const cerrar = (guardado) => { capa.remove(); resolver(guardado); };
 
     async function registrar(milesimas) {
+      if (guardando) return;
+      guardando = true;
+      guardar.disabled = true;
       const evento = nuevoEvento({
         codigo, milesimas, ubicacionReal: ubicacion.value, observaciones: observaciones.value,
       });
