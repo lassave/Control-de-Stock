@@ -9,6 +9,7 @@ import { adaptadorIdb } from "./datos/almacen-idb.js";
 import { crearActualizador } from "./datos/actualizador.js";
 import { crearCliente } from "./datos/cliente.js";
 import { crearSincronizador } from "./datos/sincronizador.js";
+import { avisoDeInstalacion } from "./ui/aviso-instalar.js";
 import { mostrarContar } from "./ui/pantalla-contar.js";
 import { mostrarIdentificar } from "./ui/pantalla-identificar.js";
 import { mostrarLoMio } from "./ui/pantalla-lo-mio.js";
@@ -53,7 +54,14 @@ const contexto = {
 
 async function inicio() {
   const vinculacion = await almacen.vinculacion();
-  if (!vinculacion) return ir(mostrarVinculacion);
+  if (!vinculacion) {
+    await ir(mostrarVinculacion);
+    // En iPhone hay que instalar ANTES de vincular: Safari y la pantalla de inicio
+    // no comparten datos.
+    const aviso = avisoDeInstalacion();
+    if (aviso) raiz.prepend(aviso);
+    return;
+  }
   await ir(mostrarLoMio);
   // Al abrir (y al volver del fondo) se baja la asignación vigente; sin señal se
   // sigue con la última que bajó.
@@ -72,5 +80,11 @@ document.addEventListener("visibilitychange", () => {
 // Al volver la red, lo pendiente sube solo.
 window.addEventListener("online", () => sincronizador.sincronizar());
 setInterval(() => sincronizador.sincronizar(), SEGUNDOS_ENTRE_SINCRONIZACIONES * 1000);
+
+// El service worker guarda la aplicación para abrir sin señal. Solo existe en
+// contextos seguros (HTTPS): en HTTP plano `serviceWorker` no está y se sigue igual.
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/m/sw.js", { scope: "/m/" }).catch(() => {});
+}
 
 inicio();

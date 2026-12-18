@@ -73,3 +73,65 @@ def test_el_decodificador_wasm_se_sirve_con_su_tipo(cliente):
 
 def test_la_licencia_del_decodificador_viaja_con_el_decodificador(cliente):
     assert cliente.get("/m/vendor/LICENSE-zxing-wasm.txt").status_code == 200
+
+
+def _archivos_del_service_worker():
+    """Las rutas que el service worker guarda, tal como las escribe sw.js."""
+    texto = (RUTA_MOVIL / "sw.js").read_text(encoding="utf-8")
+    bloque = re.search(r"const ARCHIVOS = \[(.*?)\];", texto, re.S).group(1)
+    return re.findall(r'"(/m/[^"]*)"', bloque)
+
+
+def _archivo_de(ruta):
+    relativa = ruta.removeprefix("/m/")
+    return RUTA_MOVIL / (relativa or "index.html")
+
+
+def test_el_service_worker_se_sirve_en_m(cliente):
+    respuesta = cliente.get("/m/sw.js")
+
+    assert respuesta.status_code == 200
+    assert "javascript" in respuesta.headers["content-type"]
+    # Se revalida siempre: es lo que permite que una versión nueva llegue.
+    assert respuesta.headers["cache-control"] == "no-cache"
+
+
+def test_todos_los_archivos_del_service_worker_existen():
+    rutas = _archivos_del_service_worker()
+
+    assert rutas
+    faltantes = [r for r in rutas if not _archivo_de(r).is_file()]
+    assert faltantes == []
+
+
+def test_el_service_worker_guarda_todos_los_archivos_de_la_aplicacion():
+    """Un archivo que falte en la lista se rompe recién sin señal, en el depósito."""
+    guardadas = {_archivo_de(r).resolve() for r in _archivos_del_service_worker()}
+    no_viajan = {"sw.js", "package.json"}
+
+    sobrantes = [
+        p for p in RUTA_MOVIL.rglob("*")
+        if p.is_file()
+        and "pruebas" not in p.relative_to(RUTA_MOVIL).parts
+        and p.name not in no_viajan
+        and not p.name.startswith("LICENSE")
+        and p.resolve() not in guardadas
+    ]
+
+    assert [str(p.relative_to(RUTA_MOVIL)) for p in sobrantes] == []
+
+
+def test_el_manifiesto_declara_los_iconos_y_existen():
+    manifiesto = json.loads((RUTA_MOVIL / "manifest.webmanifest").read_text(encoding="utf-8"))
+
+    tamanios = {i["sizes"] for i in manifiesto["icons"]}
+    assert {"192x192", "512x512"} <= tamanios
+    for icono in manifiesto["icons"]:
+        assert (RUTA_MOVIL / icono["src"]).is_file()
+
+
+def test_la_pagina_declara_el_icono_para_la_pantalla_de_inicio_del_iphone(cliente):
+    texto = cliente.get("/m/").text
+
+    ruta = re.search(r'rel="apple-touch-icon" href="([^"]+)"', texto).group(1)
+    assert (RUTA_MOVIL / ruta).is_file()
