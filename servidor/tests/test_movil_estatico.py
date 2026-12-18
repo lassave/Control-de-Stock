@@ -60,3 +60,16 @@ def test_la_web_del_celular_no_carga_nada_externo():
         for patron in (atributo, importacion, css):
             assert not patron.search(contenido), f"{archivo.name} carga algo externo"
     assert revisados >= 4
+
+
+def test_el_decodificador_wasm_se_sirve_con_su_tipo(cliente):
+    """Con otro tipo, el navegador se niega a compilarlo en streaming."""
+    respuesta = cliente.get("/m/vendor/zxing_reader.wasm")
+
+    assert respuesta.status_code == 200
+    assert respuesta.headers["content-type"] == "application/wasm"
+    assert respuesta.content[:4] == b"\x00asm"
+
+
+def test_la_licencia_del_decodificador_viaja_con_el_decodificador(cliente):
+    assert cliente.get("/m/vendor/LICENSE-zxing-wasm.txt").status_code == 200

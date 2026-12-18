@@ -19,6 +19,7 @@ RUTA_MOVIL = Path(__file__).parent.parent / "movil"
 # blanco. Se fija acá para que no dependa de la PC que sirve.
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("application/manifest+json", ".webmanifest")
+mimetypes.add_type("application/wasm", ".wasm")
 RUTA_DB_POR_DEFECTO = Path(__file__).parent.parent / "inventario.db"
 
 
