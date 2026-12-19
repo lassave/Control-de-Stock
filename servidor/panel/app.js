@@ -654,6 +654,13 @@ function dibujarMapeo(encabezados) {
   }).join("");
 }
 
+function dibujarClave(encabezados) {
+  return encabezados.map((encabezado) => `
+    <label class="opcion-clave">
+      <input type="checkbox" data-clave="${esc(encabezado)}"> ${esc(encabezado)}
+    </label>`).join("");
+}
+
 function dibujarCelda(celda) {
   return `<td>${esc(celda)}</td>`;
 }
@@ -679,6 +686,7 @@ async function previsualizarArchivo(archivo) {
 
     $("#tabla-mapeo").querySelector("tbody").innerHTML =
       dibujarMapeo(vista.encabezados);
+    $("#clave-columnas").innerHTML = dibujarClave(vista.encabezados);
     $("#tabla-vista-previa").innerHTML =
       dibujarVistaPrevia(vista.encabezados, vista.filas);
     $("#mapeo").classList.remove("oculta");
@@ -695,8 +703,8 @@ function dibujarResultadoImportacion(resultado) {
     ? `<p>Se descartaron ${esc(resultado.descartadas.length)} filas sin SKU.</p>`
     : "";
   const advertencias = resultado.advertencias.length
-    ? `<p class="aviso">${esc(resultado.advertencias.length)} filas con datos ` +
-      `corregidos: ${esc(resultado.advertencias[0].motivo)}…</p>`
+    ? `<p class="aviso">${esc(resultado.advertencias.length)} filas con avisos. ` +
+      `La primera: ${esc(resultado.advertencias[0].motivo)}…</p>`
     : "";
 
   return `<p>Se importaron <strong>${esc(resultado.importados)}</strong> ` +
@@ -719,6 +727,9 @@ async function confirmarImportacion() {
   const cuerpo = new FormData();
   cuerpo.append("archivo", archivoElegido);
   cuerpo.append("mapeo", JSON.stringify(mapeo));
+  const clave = [...document.querySelectorAll("[data-clave]:checked")]
+    .map((casilla) => casilla.dataset.clave);
+  cuerpo.append("clave", JSON.stringify(clave));
   cuerpo.append("unidad_por_defecto", $("#unidad-defecto").value);
 
   const proyectoId = estado.proyecto.id;

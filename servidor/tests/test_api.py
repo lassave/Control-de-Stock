@@ -1518,3 +1518,35 @@ def test_identificarse_sin_proyecto_abierto_devuelve_409(cliente, proyecto):
     )
 
     assert respuesta.status_code == 409
+
+
+def test_importar_xlsx_con_clave_por_varias_columnas(cliente, proyecto):
+    from tests.ayudas_xlsx import armar_xlsx
+
+    xlsx = armar_xlsx([("Stock", [
+        ["Part No", "Descripcion", "Ubicacion"],
+        ["G-1", "Pieza", "A-01"],
+        ["G-1", "Pieza", "B-02"],
+    ])])
+
+    respuesta = cliente.post(
+        f"/api/proyectos/{proyecto['id']}/maestro",
+        files={"archivo": ("stock.xlsx", xlsx, "application/octet-stream")},
+        data={
+            "mapeo": '{"sku": "Part No", "descripcion": "Descripcion", "codigo_barras": "Part No"}',
+            "clave": '["Ubicacion"]',
+        },
+    )
+
+    assert respuesta.status_code == 200
+    assert respuesta.json()["importados"] == 2
+
+
+def test_una_clave_que_no_es_una_lista_de_textos_devuelve_400(cliente, proyecto):
+    respuesta = cliente.post(
+        f"/api/proyectos/{proyecto['id']}/maestro",
+        files={"archivo": ("maestro.csv", CSV_MAESTRO, "text/csv")},
+        data={"mapeo": '{"sku": "sku", "descripcion": "detalle"}', "clave": '{"a": 1}'},
+    )
+
+    assert respuesta.status_code == 400

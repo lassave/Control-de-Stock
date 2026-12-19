@@ -188,12 +188,22 @@
           <section id="vista-maestro" class="vista">
             <h2>Importar maestro</h2>
             <p class="ayuda">
-              Elegí el CSV que exporta el sistema de gestión. Después indicá qué
-              columna del archivo corresponde a cada campo.
+              Elegí el archivo que exporta el sistema de gestión (Excel o CSV).
+              Después indicá qué columna del archivo corresponde a cada campo.
             </p>
-            <input id="archivo" type="file" accept=".csv,.txt">
+            <input id="archivo" type="file" accept=".xlsx,.csv,.txt">
             <div id="mapeo" class="mapeo oculta">
               <table id="tabla-mapeo"><tbody></tbody></table>
+              <fieldset class="clave">
+                <legend>Una línea distinta por…</legend>
+                <p class="ayuda">
+                  Si la misma pieza figura en varias ubicaciones o condiciones,
+                  tildá las columnas que las distinguen. Cada combinación queda
+                  como una línea propia, con el mismo código de barras, y las
+                  filas totalmente iguales se suman.
+                </p>
+                <div id="clave-columnas"></div>
+              </fieldset>
               <label>
                 Unidad por defecto
                 <select id="unidad-defecto">

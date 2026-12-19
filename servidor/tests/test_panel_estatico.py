@@ -431,3 +431,12 @@ def test_recuento_permite_borrar_un_recuento_abierto():
     assert "data-recuento-borrar" in js
     assert '"DELETE"' in js
     assert "confirm(" in _cuerpo_de(js, "borrarRecuento")
+
+
+def test_el_panel_acepta_excel_y_deja_elegir_la_clave_de_cada_linea():
+    html = (RUTA_PANEL / "index.html").read_text(encoding="utf-8")
+    js = (RUTA_PANEL / "app.js").read_text(encoding="utf-8")
+
+    assert ".xlsx" in html
+    assert 'id="clave-columnas"' in html
+    assert 'cuerpo.append("clave"' in js

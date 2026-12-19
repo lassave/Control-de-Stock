@@ -183,16 +183,25 @@ async def importar_maestro(
     archivo: UploadFile = File(...),
     mapeo: str = Form(...),
     unidad_por_defecto: str = Form("UN"),
+    clave: str = Form("[]"),
 ):
     contenido = await archivo.read()
     try:
         definicion = json.loads(mapeo)
+        columnas_clave = json.loads(clave)
     except json.JSONDecodeError as error:
         raise HTTPException(status_code=400, detail="El mapeo no es válido") from error
+    if not isinstance(columnas_clave, list) or not all(
+        isinstance(columna, str) for columna in columnas_clave
+    ):
+        raise HTTPException(
+            status_code=400, detail="La clave tiene que ser una lista de columnas"
+        )
 
     try:
         return importacion.importar(
-            _con(request), proyecto_id, contenido, definicion, unidad_por_defecto
+            _con(request), proyecto_id, contenido, definicion, unidad_por_defecto,
+            clave=columnas_clave,
         )
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
