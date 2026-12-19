@@ -1,4 +1,4 @@
-"""Importación del maestro de artículos desde el CSV del ERP.
+"""Importación del maestro de artículos desde el CSV o Excel del ERP.
 
 El mapeo de columnas se resuelve en pantalla y no en código: cada cliente
 exporta con nombres y orden distintos, y tocar el código en cada
@@ -6,7 +6,7 @@ instalación no escala.
 """
 
 from app import cantidades, reloj
-from app.servicios import lectura_csv
+from app.servicios import lectura_archivo
 
 CAMPOS = [
     "id_orden", "tipo", "material", "sku", "descripcion", "grupo",
@@ -18,7 +18,7 @@ CAMPOS_OBLIGATORIOS = ["sku", "descripcion"]
 
 def previsualizar(contenido, cantidad=5):
     """Encabezados y primeras filas, para armar el mapeo en pantalla."""
-    encabezados, filas = lectura_csv.leer(contenido)
+    encabezados, filas = lectura_archivo.leer(contenido)
     return {"encabezados": encabezados, "filas": filas[:cantidad]}
 
 
@@ -38,12 +38,27 @@ def _validar_mapeo(mapeo, encabezados):
             )
 
 
-def importar(con, proyecto_id, contenido, mapeo, unidad_por_defecto="UN"):
-    """Carga el maestro en el proyecto. Devuelve el resumen de lo importado."""
-    encabezados, filas = lectura_csv.leer(contenido)
+def importar(con, proyecto_id, contenido, mapeo, unidad_por_defecto="UN", clave=None):
+    """Carga el maestro en el proyecto. Devuelve el resumen de lo importado.
+
+    `clave` es una lista de columnas que, junto con el SKU, identifican cada
+    línea: la misma pieza en dos ubicaciones o condiciones son dos artículos
+    (SKU «G-1|A-01|NORMAL»), que pueden compartir el código de barras. Las
+    filas que repiten la clave completa se suman.
+    """
+    encabezados, filas = lectura_archivo.leer(contenido)
     _validar_mapeo(mapeo, encabezados)
+    for columna in clave or []:
+        if columna not in encabezados:
+            raise ValueError(f"La columna «{columna}» no existe en el archivo")
 
     indice = {campo: encabezados.index(col) for campo, col in mapeo.items() if col}
+    numeros = list(range(2, len(filas) + 2))
+    avisos_de_clave = []
+    if clave:
+        encabezados, filas, numeros, avisos_de_clave = _aplicar_clave(
+            encabezados, filas, indice, [encabezados.index(c) for c in clave],
+        )
     ahora = reloj.ahora()
 
     # La unidad tiene clave foránea: una desconocida abortaría la importación
@@ -68,7 +83,8 @@ def importar(con, proyecto_id, contenido, mapeo, unidad_por_defecto="UN"):
     }
     estado = {
         "resultado": {
-            "importados": 0, "codigos": 0, "descartadas": [], "advertencias": [],
+            "importados": 0, "codigos": 0, "descartadas": [],
+            "advertencias": avisos_de_clave,
         },
         "vistos": {},   # sku -> id_orden ya asignado
         "ordenes": set(),
@@ -78,10 +94,89 @@ def importar(con, proyecto_id, contenido, mapeo, unidad_por_defecto="UN"):
     # es peor que ninguno, porque el tablero lo muestra como si estuviera
     # completo y los artículos que faltan aparecen como no contados.
     with con:
-        for numero_fila, fila in enumerate(filas, start=2):
+        for numero_fila, fila in zip(numeros, filas):
             _cargar_fila(con, proyecto_id, fila, numero_fila, config, estado)
 
     return estado["resultado"]
+
+
+def _aplicar_clave(encabezados, filas, indice, columnas):
+    """Arma el SKU de cada línea con las columnas de la clave y suma repetidas.
+
+    La clave va en una columna nueva al final: el SKU original sigue siendo
+    legible desde su columna, que puede ser también la del código de barras.
+    Devuelve (encabezados, filas, números de fila originales, advertencias).
+    """
+    posicion_sku = indice["sku"]
+    posicion_stock = indice.get("stock_sistema")
+    posicion_costo = indice.get("costo_unitario")
+    indice["sku"] = len(encabezados)
+
+    resultado, numeros, avisos = [], [], []
+    por_clave = {}   # clave -> posición en `resultado`
+    acumulado = {}   # clave -> [milésimas, centavos*milésimas, milésimas con costo]
+
+    for numero, fila in enumerate(filas, start=2):
+        sku = fila[posicion_sku]
+        if not sku:
+            resultado.append(fila + [""])   # se descarta después, con su aviso
+            numeros.append(numero)
+            continue
+
+        clave = "|".join([sku] + [fila[c] for c in columnas])
+        stock = _como_milesimas(fila, posicion_stock)
+        costo = _como_centavos(fila, posicion_costo)
+
+        if clave not in por_clave:
+            por_clave[clave] = len(resultado)
+            cantidad = stock or 0
+            acumulado[clave] = [
+                cantidad,
+                (costo or 0) * cantidad,
+                cantidad if costo is not None else 0,
+            ]
+            resultado.append(fila + [clave])
+            numeros.append(numero)
+            continue
+
+        acum = acumulado[clave]
+        acum[0] += stock or 0
+        if costo is not None:
+            acum[1] += costo * (stock or 0)
+            acum[2] += stock or 0
+        avisos.append({
+            "fila": numero,
+            "motivo": f"Se sumó a la línea «{clave}» que ya estaba en la fila "
+                      f"{numeros[por_clave[clave]]}",
+        })
+
+    for clave, posicion in por_clave.items():
+        fila = resultado[posicion]
+        total, ponderado, con_costo = acumulado[clave]
+        if posicion_stock is not None and _como_milesimas(fila, posicion_stock) is not None:
+            fila[posicion_stock] = cantidades.a_texto(total)
+        if posicion_costo is not None and con_costo > 0:
+            fila[posicion_costo] = cantidades.a_texto_importe(round(ponderado / con_costo))
+
+    return encabezados + ["«clave»"], resultado, numeros, avisos
+
+
+def _como_milesimas(fila, posicion):
+    if posicion is None or not fila[posicion]:
+        return None
+    try:
+        return cantidades.a_milesimas(fila[posicion])
+    except ValueError:
+        return None
+
+
+def _como_centavos(fila, posicion):
+    if posicion is None or not fila[posicion]:
+        return None
+    try:
+        return cantidades.a_centavos(fila[posicion])
+    except ValueError:
+        return None
 
 
 def _mayor_orden_del_archivo(filas, indice):

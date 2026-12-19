@@ -303,3 +303,117 @@ def test_stock_invalido_queda_en_cero_y_se_reporta(con, proyecto_id):
     fila = con.execute("SELECT stock_sistema FROM articulo").fetchone()
     assert fila["stock_sistema"] == 0
     assert len(resultado["advertencias"]) == 1
+
+
+# --- Un artículo por línea: la clave se arma con varias columnas ---------------
+
+from tests.ayudas_xlsx import armar_xlsx  # noqa: E402
+
+STOCK = [
+    ["Part No", "Descripción", "Condición", "Cantidad", "Ubicación", "Costo"],
+    ["G-1", "Pieza uno", "NORMAL", 10, "A-01", 100.0],
+    ["G-1", "Pieza uno", "FOC", 4, "A-01", 0.0],
+    ["G-1", "Pieza uno", "NORMAL", 5, "B-02", 100.0],
+    ["G-2", "Pieza dos", "NORMAL", 7, "A-01", 50.0],
+]
+MAPEO_STOCK = {
+    "sku": "Part No", "descripcion": "Descripción", "codigo_barras": "Part No",
+    "stock_sistema": "Cantidad", "ubicacion": "Ubicación", "costo_unitario": "Costo",
+}
+
+
+def _articulos(con, proyecto_id):
+    return {
+        fila["sku"]: fila for fila in con.execute(
+            "SELECT * FROM articulo WHERE proyecto_id = ? ORDER BY id_orden", (proyecto_id,)
+        )
+    }
+
+
+def test_importa_un_xlsx(con, proyecto_id):
+    resultado = importacion.importar(
+        con, proyecto_id, armar_xlsx([("Stock", STOCK)]), MAPEO_STOCK,
+    )
+
+    assert resultado["importados"] == 2     # sin clave, un artículo por Part No
+
+
+def test_la_clave_con_varias_columnas_da_una_linea_por_combinacion(con, proyecto_id):
+    resultado = importacion.importar(
+        con, proyecto_id, armar_xlsx([("Stock", STOCK)]), MAPEO_STOCK,
+        clave=["Ubicación", "Condición"],
+    )
+
+    articulos = _articulos(con, proyecto_id)
+    assert set(articulos) == {
+        "G-1|A-01|NORMAL", "G-1|A-01|FOC", "G-1|B-02|NORMAL", "G-2|A-01|NORMAL",
+    }
+    assert resultado["importados"] == 4
+    assert resultado["advertencias"] == []
+    assert articulos["G-1|A-01|FOC"]["stock_sistema"] == 4000
+    assert articulos["G-1|A-01|FOC"]["ubicacion"] == "A-01"
+
+
+def test_todas_las_lineas_de_un_part_no_comparten_el_codigo_de_barras(con, proyecto_id):
+    importacion.importar(
+        con, proyecto_id, armar_xlsx([("Stock", STOCK)]), MAPEO_STOCK,
+        clave=["Ubicación", "Condición"],
+    )
+
+    filas = con.execute(
+        """SELECT COUNT(*) AS n FROM codigo_barras cb
+           JOIN articulo a ON a.id = cb.articulo_id
+           WHERE cb.codigo = 'G-1' AND a.proyecto_id = ?""", (proyecto_id,)
+    ).fetchone()
+    assert filas["n"] == 3
+
+
+def test_las_filas_con_la_misma_clave_se_suman(con, proyecto_id):
+    repetidas = STOCK + [["G-2", "Pieza dos", "NORMAL", 3.5, "A-01", 80.0]]
+
+    resultado = importacion.importar(
+        con, proyecto_id, armar_xlsx([("Stock", repetidas)]), MAPEO_STOCK,
+        clave=["Ubicación", "Condición"],
+    )
+
+    articulo = _articulos(con, proyecto_id)["G-2|A-01|NORMAL"]
+    assert articulo["stock_sistema"] == 10500          # 7 + 3,5
+    assert resultado["importados"] == 4
+    assert len(resultado["advertencias"]) == 1
+    assert "sumó" in resultado["advertencias"][0]["motivo"]
+
+
+def test_el_costo_de_las_filas_sumadas_es_el_promedio_ponderado(con, proyecto_id):
+    repetidas = [
+        STOCK[0],
+        ["G-2", "Pieza dos", "NORMAL", 10, "A-01", 100.0],
+        ["G-2", "Pieza dos", "NORMAL", 30, "A-01", 200.0],
+    ]
+
+    importacion.importar(
+        con, proyecto_id, armar_xlsx([("Stock", repetidas)]), MAPEO_STOCK,
+        clave=["Ubicación", "Condición"],
+    )
+
+    articulo = _articulos(con, proyecto_id)["G-2|A-01|NORMAL"]
+    assert articulo["costo_unitario"] == 17500          # (10*100 + 30*200) / 40 = 175,00
+
+
+def test_una_columna_de_clave_que_no_existe_se_rechaza(con, proyecto_id):
+    with pytest.raises(ValueError, match="Lote"):
+        importacion.importar(
+            con, proyecto_id, armar_xlsx([("Stock", STOCK)]), MAPEO_STOCK, clave=["Lote"],
+        )
+
+
+def test_sin_clave_extra_todo_sigue_igual(con, proyecto_id):
+    importacion.importar(con, proyecto_id, armar_xlsx([("Stock", STOCK)]), MAPEO_STOCK)
+
+    assert set(_articulos(con, proyecto_id)) == {"G-1", "G-2"}
+
+
+def test_la_vista_previa_lee_xlsx():
+    vista = importacion.previsualizar(armar_xlsx([("Stock", STOCK)]), cantidad=2)
+
+    assert vista["encabezados"][0] == "Part No"
+    assert len(vista["filas"]) == 2

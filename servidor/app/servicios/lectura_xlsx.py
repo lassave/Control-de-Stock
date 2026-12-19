@@ -9,6 +9,7 @@ servidor.
 import io
 import re
 import zipfile
+from decimal import Decimal
 from xml.etree import ElementTree
 
 from app.servicios import lectura_csv
@@ -51,7 +52,8 @@ def _numero(texto: str) -> str:
     valor = float(texto)
     if valor == int(valor) and abs(valor) < 1e15:
         return str(int(valor))
-    return repr(valor)
+    # `repr` puede dar notación científica (1e-05), que la importación no lee.
+    return format(Decimal(repr(valor)), "f")
 
 
 def _ruta_primera_hoja(zip_) -> str:

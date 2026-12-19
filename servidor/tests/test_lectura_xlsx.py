@@ -78,3 +78,11 @@ def test_el_lector_general_distingue_xlsx_de_csv():
 
     assert lectura_archivo.leer(xlsx) == (["sku", "d"], [["1", "Tuerca"]])
     assert lectura_archivo.leer(csv) == (["sku", "d"], [["1", "Tuerca"]])
+
+
+def test_un_decimal_muy_chico_no_sale_en_notacion_cientifica():
+    contenido = armar_xlsx([("Hoja1", [["a", "b"], ["x", 0.00001]])])
+
+    _, filas = lectura_xlsx.leer(contenido)
+
+    assert filas == [["x", "0.00001"]]
