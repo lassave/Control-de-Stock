@@ -235,4 +235,24 @@ class PantallaTest {
             atrasCierra(hallazgo = null, altaDe = null, ingresandoAMano = true, buscando = true),
         )
     }
+
+    @Test
+    fun `elegir entre varias lineas pausa la camara y se anuncia`() {
+        val opcion = Hallazgo.Encontrado(tornillos, admiteDecimales = false, codigo = "G-1")
+        val varios = Hallazgo.Varios("G-1", listOf(opcion, opcion))
+
+        assertTrue(fichaAbierta(varios, altaDe = null, ingresandoAMano = false))
+        assertTrue(hayQueAnunciar(varios, codigoEnLaFranja = null))
+    }
+
+    @Test
+    fun `atras cierra la eleccion de linea`() {
+        val opcion = Hallazgo.Encontrado(tornillos, admiteDecimales = false, codigo = "G-1")
+        val varios = Hallazgo.Varios("G-1", listOf(opcion, opcion))
+
+        assertEquals(
+            Atras.CierraFicha,
+            atrasCierra(varios, altaDe = null, ingresandoAMano = false),
+        )
+    }
 }

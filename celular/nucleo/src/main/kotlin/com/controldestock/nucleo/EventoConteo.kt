@@ -17,6 +17,10 @@ data class EventoConteo(
     val ubicacionReal: String? = null,
     val observaciones: String? = null,
     val anulaUuid: String? = null,
+    // La línea que eligió el operario cuando un código de barras está en varias
+    // (la misma pieza en otra ubicación o condición). Sin esto el servidor
+    // resolvería solo por código y mandaría el conteo a la primera.
+    val articuloId: Int? = null,
 ) {
     companion object {
 
@@ -26,6 +30,7 @@ data class EventoConteo(
             reloj: Reloj,
             ubicacionReal: String? = null,
             observaciones: String? = null,
+            articuloId: Int? = null,
         ) = EventoConteo(
             uuid = UUID.randomUUID().toString(),
             codigo = codigo,
@@ -33,6 +38,7 @@ data class EventoConteo(
             timestampDispositivo = reloj.ahora(),
             ubicacionReal = ubicacionReal,
             observaciones = observaciones,
+            articuloId = articuloId,
         )
 
         /**
@@ -47,6 +53,8 @@ data class EventoConteo(
             cantidad = 0,
             timestampDispositivo = reloj.ahora(),
             anulaUuid = original.uuid,
+            // Misma línea que el original: por código caería en otra.
+            articuloId = original.articuloId,
         )
     }
 }

@@ -44,6 +44,7 @@ import com.controldestock.ui.Atras
 import com.controldestock.ui.AvisoSonoro
 import com.controldestock.ui.DialogoBuscarProducto
 import com.controldestock.ui.DialogoCodigoAMano
+import com.controldestock.ui.DialogoElegirLinea
 import com.controldestock.ui.DialogoIdentificarse
 import com.controldestock.ui.EstadoDeSubida
 import com.controldestock.ui.FichaDeAlta
@@ -302,6 +303,15 @@ private fun App(base: BaseLocal, oscuro: Boolean, version: String, alCambiarTema
                             previos = previosDelArticulo.orEmpty()
                             hallazgo = h
                         }
+                        is Hallazgo.Varios -> {
+                            avisos.leido()
+                            avisoDesconocido = null
+                            codigoDesconocido = null
+                            avisoFueraDePasada = null
+                            codigoFueraDePasada = null
+                            previos = emptyList()
+                            hallazgo = h
+                        }
                         is Hallazgo.Desconocido -> {
                             if (hayQueAnunciar(h, codigoDesconocido)) avisos.desconocido()
                             codigoDesconocido = h.codigo
@@ -505,6 +515,19 @@ private fun App(base: BaseLocal, oscuro: Boolean, version: String, alCambiarTema
                 alVolver = { pantalla = Pantalla.EnLaLista },
                 alLeer = leerCodigo,
             ) {
+                (hallazgo as? Hallazgo.Varios)?.let { varios ->
+                    DialogoElegirLinea(
+                        hallazgo = varios,
+                        alElegir = { elegida ->
+                            alcance.launch {
+                                previos = contador.conteosDe(elegida.articulo)
+                                hallazgo = elegida
+                            }
+                        },
+                        alCancelar = { hallazgo = null },
+                    )
+                }
+
                 (hallazgo as? Hallazgo.Encontrado)?.let { encontrado ->
                     FichaDelArticulo(
                         articulo = encontrado.articulo,

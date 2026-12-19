@@ -36,6 +36,17 @@ interface MaestroDao {
     )
     suspend fun porCodigo(codigo: String): ArticuloEntidad?
 
+    /** Todas las líneas que comparten el código, en el orden del recorrido. */
+    @Query(
+        """
+        SELECT a.* FROM articulo a
+        JOIN codigo c ON c.articuloId = a.id
+        WHERE c.codigo = :codigo
+        ORDER BY a.idOrden
+        """
+    )
+    suspend fun articulosPorCodigo(codigo: String): List<ArticuloEntidad>
+
     @Query("SELECT * FROM articulo WHERE id = :id")
     suspend fun porId(id: Int): ArticuloEntidad?
 

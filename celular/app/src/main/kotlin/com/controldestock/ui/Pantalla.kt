@@ -54,6 +54,7 @@ fun pantallaSegun(vinculacion: VinculacionEntidad?): Pantalla =
 fun hayQueAnunciar(hallazgo: Hallazgo, codigoEnLaFranja: String?): Boolean =
     when (hallazgo) {
         is Hallazgo.Encontrado -> true
+        is Hallazgo.Varios -> true
         is Hallazgo.Desconocido -> hallazgo.codigo != codigoEnLaFranja
         is Hallazgo.FueraDePasada -> hallazgo.codigo != codigoEnLaFranja
     }
@@ -95,7 +96,7 @@ fun fichaAbierta(
     // no cambia ninguna de ellas — «false» es exactamente el comportamiento
     // que ya tenían.
     buscando: Boolean = false,
-): Boolean = hallazgo is Hallazgo.Encontrado || altaDe != null || ingresandoAMano || buscando
+): Boolean = hallazgo is Hallazgo.Encontrado || hallazgo is Hallazgo.Varios || altaDe != null || ingresandoAMano || buscando
 
 /** Qué cierra el botón atrás, estando en la pantalla de escaneo. */
 sealed class Atras {
@@ -124,7 +125,7 @@ fun atrasCierra(
     ingresandoAMano -> Atras.CierraIngresoAMano
     buscando -> Atras.CierraBusqueda
     altaDe != null -> Atras.CierraAlta
-    hallazgo is Hallazgo.Encontrado -> Atras.CierraFicha
+    hallazgo is Hallazgo.Encontrado || hallazgo is Hallazgo.Varios -> Atras.CierraFicha
     else -> Atras.VuelveALaLista
 }
 

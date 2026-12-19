@@ -193,4 +193,15 @@ class ContratoApiTest {
         assertEquals("Contrato", respuesta.operario.nombre)
         assertTrue(respuesta.token.isNotBlank())
     }
+
+    @Test
+    fun `manda articulo_id solo cuando el operario eligio la linea`() {
+        val base = EventoConteo(
+            uuid = "u-1", codigo = "G-1", cantidad = 1000,
+            timestampDispositivo = "2026-08-11T10:00:00Z",
+        )
+
+        assertTrue(json.encodeToString(base.copy(articuloId = 11).paraEnviar()).contains("\"articulo_id\":11"))
+        assertTrue(!json.encodeToString(base.paraEnviar()).contains("articulo_id"))
+    }
 }

@@ -22,6 +22,13 @@ sealed class Hallazgo {
     data class Desconocido(val codigo: String) : Hallazgo()
 
     /**
+     * El código está en varias líneas —la misma pieza en otra ubicación o
+     * condición—: el operario elige cuál está contando. Las opciones vienen
+     * en el orden del recorrido.
+     */
+    data class Varios(val codigo: String, val opciones: List<Encontrado>) : Hallazgo()
+
+    /**
      * El artículo existe, pero la pasada activa es un recuento y no lo tiene
      * marcado. A diferencia de `Desconocido`, no ofrece «Darlo de alta»: el
      * artículo ya existe, solo no toca en esta pasada.
@@ -41,21 +48,29 @@ class Contador(
 ) {
 
     suspend fun buscar(codigo: String): Hallazgo {
-        val articulo = base.maestroDao().porCodigo(codigo)
-            ?: return Hallazgo.Desconocido(codigo)
+        val existentes = base.maestroDao().articulosPorCodigo(codigo)
+        if (existentes.isEmpty()) return Hallazgo.Desconocido(codigo)
 
         // El bloqueo es local, sin ida y vuelta al servidor: la pasada activa
         // y sus SKU permitidos ya están guardados desde el último refresco.
         val vinculacion = base.vinculacionDao().actual()
-        if (vinculacion?.esParcial == true && !base.pasadaItemDao().contiene(articulo.id)) {
-            return Hallazgo.FueraDePasada(codigo, articulo.descripcion)
+        val posibles = if (vinculacion?.esParcial == true) {
+            existentes.filter { base.pasadaItemDao().contiene(it.id) }
+        } else {
+            existentes
+        }
+        if (posibles.isEmpty()) {
+            return Hallazgo.FueraDePasada(codigo, existentes.first().descripcion)
         }
 
-        // Una unidad que no bajó en el maestro no puede dejar al operario sin
-        // contar: se asume entera, que es el caso conservador.
-        val admite = base.maestroDao().unidad(articulo.unidad)?.admiteDecimales == 1
-
-        return Hallazgo.Encontrado(articulo, admite, codigo)
+        val opciones = posibles.map { articulo ->
+            // Una unidad que no bajó en el maestro no puede dejar al operario
+            // sin contar: se asume entera, que es el caso conservador.
+            val admite = base.maestroDao().unidad(articulo.unidad)?.admiteDecimales == 1
+            Hallazgo.Encontrado(articulo, admite, codigo)
+        }
+        // Si hay más de una, el código de barras no alcanza para distinguirlas.
+        return opciones.singleOrNull() ?: Hallazgo.Varios(codigo, opciones)
     }
 
     /**
@@ -112,6 +127,7 @@ class Contador(
             reloj = reloj,
             ubicacionReal = ubicacionReal,
             observaciones = observaciones,
+            articuloId = articulo.id.takeIf { it > 0 },
         )
 
         base.conteoDao().guardar(

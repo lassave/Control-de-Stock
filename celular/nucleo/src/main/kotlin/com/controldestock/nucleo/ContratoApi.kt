@@ -149,6 +149,7 @@ data class ConteoParaEnviar(
     @SerialName("ubicacion_real") val ubicacionReal: String? = null,
     val observaciones: String? = null,
     @SerialName("anula_uuid") val anulaUuid: String? = null,
+    @SerialName("articulo_id") val articuloId: Int? = null,
 )
 
 @Serializable
@@ -162,4 +163,5 @@ fun EventoConteo.paraEnviar() = ConteoParaEnviar(
     ubicacionReal = ubicacionReal,
     observaciones = observaciones,
     anulaUuid = anulaUuid,
+    articuloId = articuloId,
 )

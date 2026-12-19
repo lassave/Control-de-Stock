@@ -72,4 +72,22 @@ class EventoConteoTest {
         assertEquals("P-9", evento.ubicacionReal)
         assertEquals("Estaba en otro estante", evento.observaciones)
     }
+
+    @Test
+    fun `el articulo elegido viaja con el conteo`() {
+        val evento = EventoConteo.nuevo("G-1", 1000, reloj, articuloId = 11)
+
+        assertEquals(11, evento.articuloId)
+        assertNull(EventoConteo.nuevo("G-1", 1000, reloj).articuloId)
+    }
+
+    @Test
+    fun `la anulacion lleva el mismo articulo que el original`() {
+        // Con un código compartido, anular por código caería en otra línea.
+        val original = EventoConteo.nuevo("G-1", 1000, reloj, articuloId = 11)
+
+        val anulacion = EventoConteo.anulacionDe(original, RelojFijo("2026-08-11T10:05:00Z"))
+
+        assertEquals(11, anulacion.articuloId)
+    }
 }

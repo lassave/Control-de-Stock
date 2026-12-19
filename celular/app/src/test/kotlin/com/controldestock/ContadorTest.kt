@@ -389,4 +389,71 @@ class ContadorTest {
 
         assertTrue(contador().buscarTexto("fide").isEmpty())
     }
+
+    // --- Un mismo código en varias líneas (otra ubicación o condición) ---
+
+    private suspend fun compartirCodigo() {
+        base.maestroDao().insertarArticulos(
+            listOf(
+                ArticuloEntidad(
+                    id = 10, idOrden = 20, sku = "G-1|B-02|NORMAL", descripcion = "Pieza",
+                    unidad = "UN", ubicacion = "B-02", pasadaNumero = 1, proyectoId = 1,
+                    busqueda = textoDeBusqueda("Pieza", "G-1|B-02|NORMAL", "B-02"),
+                ),
+                ArticuloEntidad(
+                    id = 11, idOrden = 10, sku = "G-1|A-01|NORMAL", descripcion = "Pieza",
+                    unidad = "UN", ubicacion = "A-01", pasadaNumero = 1, proyectoId = 1,
+                    busqueda = textoDeBusqueda("Pieza", "G-1|A-01|NORMAL", "A-01"),
+                ),
+            ),
+        )
+        base.maestroDao().insertarCodigos(listOf(CodigoEntidad("G-1", 10), CodigoEntidad("G-1", 11)))
+    }
+
+    @Test
+    fun `un codigo en varias lineas ofrece todas en el orden del recorrido`() = runTest {
+        compartirCodigo()
+
+        val hallazgo = contador().buscar("G-1")
+
+        assertTrue(hallazgo is Hallazgo.Varios)
+        assertEquals(listOf(11, 10), (hallazgo as Hallazgo.Varios).opciones.map { it.articulo.id })
+        assertEquals("G-1", hallazgo.codigo)
+    }
+
+    @Test
+    fun `en un recuento parcial solo se ofrecen las lineas marcadas`() = runTest {
+        compartirCodigo()
+        base.vinculacionDao().guardar(
+                        VinculacionEntidad(
+                url = "http://172.16.11.12:8000", token = "abc",
+                operarioId = 1, operarioNombre = "Juan", proyectoId = 1,
+                pasadaId = 2, pasadaNumero = 2, pasadaEtiqueta = "Conteo 2",
+                esParcial = true,
+            ),
+        )
+        base.pasadaItemDao().reemplazar(listOf(10))
+
+        val hallazgo = contador().buscar("G-1")
+
+        assertEquals(10, (hallazgo as Hallazgo.Encontrado).articulo.id)
+    }
+
+    @Test
+    fun `el conteo de un articulo del servidor viaja con su id`() = runTest {
+        compartirCodigo()
+        val articulo = base.maestroDao().porId(10)!!
+
+        contador().registrar(articulo, 1000, null, null)
+
+        assertEquals(10, base.conteoDao().todos().single().aEvento().articuloId)
+    }
+
+    @Test
+    fun `un alta pendiente no manda un id provisional`() = runTest {
+        val alta = contador().darDeAlta("999", "Nuevo", "UN", null, 1000, null)
+
+        assertTrue(alta.id < 0)
+        assertEquals(null, base.conteoDao().todos().single().aEvento().articuloId)
+    }
 }

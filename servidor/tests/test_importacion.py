@@ -368,8 +368,8 @@ def test_todas_las_lineas_de_un_part_no_comparten_el_codigo_de_barras(con, proye
     assert filas["n"] == 3
 
 
-def test_las_filas_con_la_misma_clave_se_suman(con, proyecto_id):
-    repetidas = STOCK + [["G-2", "Pieza dos", "NORMAL", 3.5, "A-01", 80.0]]
+def test_las_filas_identicas_se_suman(con, proyecto_id):
+    repetidas = STOCK + [["G-2", "Pieza dos", "NORMAL", 3.5, "A-01", 50.0]]
 
     resultado = importacion.importar(
         con, proyecto_id, armar_xlsx([("Stock", repetidas)]), MAPEO_STOCK,
@@ -378,25 +378,48 @@ def test_las_filas_con_la_misma_clave_se_suman(con, proyecto_id):
 
     articulo = _articulos(con, proyecto_id)["G-2|A-01|NORMAL"]
     assert articulo["stock_sistema"] == 10500          # 7 + 3,5
+    assert articulo["costo_unitario"] == 5000          # el de las dos filas
     assert resultado["importados"] == 4
     assert len(resultado["advertencias"]) == 1
     assert "sumó" in resultado["advertencias"][0]["motivo"]
 
 
-def test_el_costo_de_las_filas_sumadas_es_el_promedio_ponderado(con, proyecto_id):
+def test_con_costos_distintos_cada_fila_conserva_el_suyo(con, proyecto_id):
+    # Nunca se promedia: la misma pieza, en el mismo lugar y condición, pero con
+    # otro costo, es otra línea con su propio costo.
     repetidas = [
         STOCK[0],
         ["G-2", "Pieza dos", "NORMAL", 10, "A-01", 100.0],
         ["G-2", "Pieza dos", "NORMAL", 30, "A-01", 200.0],
+        ["G-2", "Pieza dos", "NORMAL", 5, "A-01", 100.0],
     ]
+
+    resultado = importacion.importar(
+        con, proyecto_id, armar_xlsx([("Stock", repetidas)]), MAPEO_STOCK,
+        clave=["Ubicación", "Condición"],
+    )
+
+    articulos = _articulos(con, proyecto_id)
+    assert set(articulos) == {"G-2|A-01|NORMAL", "G-2|A-01|NORMAL#2"}
+    assert articulos["G-2|A-01|NORMAL"]["stock_sistema"] == 15000    # 10 + 5, a 100,00
+    assert articulos["G-2|A-01|NORMAL"]["costo_unitario"] == 10000
+    assert articulos["G-2|A-01|NORMAL#2"]["stock_sistema"] == 30000
+    assert articulos["G-2|A-01|NORMAL#2"]["costo_unitario"] == 20000
+    assert resultado["importados"] == 2
+
+
+def test_el_costo_no_aparece_en_el_sku(con, proyecto_id):
+    # El SKU baja a los celulares: el costo no puede viajar en él.
+    repetidas = [STOCK[0], ["G-2", "Pieza dos", "NORMAL", 1, "A-01", 123.45],
+                 ["G-2", "Pieza dos", "NORMAL", 1, "A-01", 678.9]]
 
     importacion.importar(
         con, proyecto_id, armar_xlsx([("Stock", repetidas)]), MAPEO_STOCK,
         clave=["Ubicación", "Condición"],
     )
 
-    articulo = _articulos(con, proyecto_id)["G-2|A-01|NORMAL"]
-    assert articulo["costo_unitario"] == 17500          # (10*100 + 30*200) / 40 = 175,00
+    for sku in _articulos(con, proyecto_id):
+        assert "123" not in sku and "678" not in sku
 
 
 def test_una_columna_de_clave_que_no_existe_se_rechaza(con, proyecto_id):

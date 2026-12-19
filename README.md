@@ -24,9 +24,10 @@ Dejá la ventana negra abierta mientras dure el conteo.
   y la codificación se detectan solos. Si la misma pieza figura en varias
   ubicaciones o condiciones, se tildan las columnas que las distinguen en
   «Una línea distinta por…»: cada combinación es una línea propia (SKU
-  `Part No|Ubicación|Condición`), con el mismo código de barras, y las filas
-  totalmente iguales se suman. Al escanear, el iPhone pregunta cuál de las
-  líneas se está contando (Android todavía no).
+  `Part No|Ubicación|Condición`), con el mismo código de barras. Solo se suman
+  las filas idénticas, costo incluido: si la misma clave trae otro costo queda
+  como otra línea (`…#2`), porque el costo de cada fila no se promedia. Al
+  escanear, Android y iPhone preguntan cuál de las líneas se está contando.
 - **Operarios**: cada uno recibe un token, que es con lo que se vincula su
   dispositivo. Con un proyecto abierto, el botón «Sectores» de cada persona
   abre un cuadro para elegir qué ubicaciones le tocan en el conteo en

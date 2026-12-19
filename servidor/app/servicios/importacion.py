@@ -44,7 +44,7 @@ def importar(con, proyecto_id, contenido, mapeo, unidad_por_defecto="UN", clave=
     `clave` es una lista de columnas que, junto con el SKU, identifican cada
     línea: la misma pieza en dos ubicaciones o condiciones son dos artículos
     (SKU «G-1|A-01|NORMAL»), que pueden compartir el código de barras. Las
-    filas que repiten la clave completa se suman.
+    filas idénticas, costo incluido, se suman; el costo nunca se promedia.
     """
     encabezados, filas = lectura_archivo.leer(contenido)
     _validar_mapeo(mapeo, encabezados)
@@ -105,6 +105,12 @@ def _aplicar_clave(encabezados, filas, indice, columnas):
 
     La clave va en una columna nueva al final: el SKU original sigue siendo
     legible desde su columna, que puede ser también la del código de barras.
+
+    Solo se suman las filas idénticas, costo incluido. Si la misma clave
+    aparece con otro costo, es otra línea (SKU con «#2», «#3»…): el costo de
+    cada fila es un dato del cliente y promediarlo lo inventa. El costo no
+    entra en el SKU porque el SKU viaja a los celulares y el costo no.
+
     Devuelve (encabezados, filas, números de fila originales, advertencias).
     """
     posicion_sku = indice["sku"]
@@ -113,8 +119,9 @@ def _aplicar_clave(encabezados, filas, indice, columnas):
     indice["sku"] = len(encabezados)
 
     resultado, numeros, avisos = [], [], []
-    por_clave = {}   # clave -> posición en `resultado`
-    acumulado = {}   # clave -> [milésimas, centavos*milésimas, milésimas con costo]
+    por_clave_y_costo = {}   # (clave, costo) -> posición en `resultado`
+    lineas_de_clave = {}     # clave -> cuántas líneas distintas lleva
+    total_de_linea = {}      # posición -> milésimas acumuladas
 
     for numero, fila in enumerate(filas, start=2):
         sku = fila[posicion_sku]
@@ -123,40 +130,33 @@ def _aplicar_clave(encabezados, filas, indice, columnas):
             numeros.append(numero)
             continue
 
-        clave = "|".join([sku] + [fila[c] for c in columnas])
-        stock = _como_milesimas(fila, posicion_stock)
+        base = "|".join([sku] + [fila[c] for c in columnas])
         costo = _como_centavos(fila, posicion_costo)
+        stock = _como_milesimas(fila, posicion_stock) or 0
 
-        if clave not in por_clave:
-            por_clave[clave] = len(resultado)
-            cantidad = stock or 0
-            acumulado[clave] = [
-                cantidad,
-                (costo or 0) * cantidad,
-                cantidad if costo is not None else 0,
-            ]
+        posicion = por_clave_y_costo.get((base, costo))
+        if posicion is None:
+            repeticion = lineas_de_clave.get(base, 0) + 1
+            lineas_de_clave[base] = repeticion
+            clave = base if repeticion == 1 else f"{base}#{repeticion}"
+            posicion = len(resultado)
+            por_clave_y_costo[(base, costo)] = posicion
+            total_de_linea[posicion] = stock
             resultado.append(fila + [clave])
             numeros.append(numero)
             continue
 
-        acum = acumulado[clave]
-        acum[0] += stock or 0
-        if costo is not None:
-            acum[1] += costo * (stock or 0)
-            acum[2] += stock or 0
+        total_de_linea[posicion] += stock
         avisos.append({
             "fila": numero,
-            "motivo": f"Se sumó a la línea «{clave}» que ya estaba en la fila "
-                      f"{numeros[por_clave[clave]]}",
+            "motivo": f"Se sumó a la línea «{resultado[posicion][-1]}» que ya estaba "
+                      f"en la fila {numeros[posicion]}",
         })
 
-    for clave, posicion in por_clave.items():
+    for posicion, total in total_de_linea.items():
         fila = resultado[posicion]
-        total, ponderado, con_costo = acumulado[clave]
         if posicion_stock is not None and _como_milesimas(fila, posicion_stock) is not None:
             fila[posicion_stock] = cantidades.a_texto(total)
-        if posicion_costo is not None and con_costo > 0:
-            fila[posicion_costo] = cantidades.a_texto_importe(round(ponderado / con_costo))
 
     return encabezados + ["«clave»"], resultado, numeros, avisos
 

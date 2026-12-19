@@ -236,7 +236,9 @@ class BaseLocalTest {
 
         base.conteoDao().guardar(ConteoEntidad.de(evento, articuloId = 7))
 
-        assertEquals(evento, base.conteoDao().todos().single().aEvento())
+        // Sale con el artículo en que se guardó: con un código compartido por varias
+        // líneas, es lo único que dice a cuál va.
+        assertEquals(evento.copy(articuloId = 7), base.conteoDao().todos().single().aEvento())
     }
 
     @Test

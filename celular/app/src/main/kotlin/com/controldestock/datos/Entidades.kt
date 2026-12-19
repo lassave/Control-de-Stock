@@ -138,6 +138,9 @@ data class ConteoEntidad(
         ubicacionReal = ubicacionReal,
         observaciones = observaciones,
         anulaUuid = anulaUuid,
+        // Un id negativo es de un alta que todavía no existe en el servidor:
+        // mandarlo apuntaría a cualquier otro artículo.
+        articuloId = articuloId.takeIf { it > 0 },
     )
 
     fun aLocal() = ConteoLocal(aEvento(), estadoSync, motivoRechazo)
