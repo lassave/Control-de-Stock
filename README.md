@@ -19,9 +19,14 @@ Dejá la ventana negra abierta mientras dure el conteo.
 
 - **Proyecto**: se crea un proyecto por inventario. Solo puede haber uno
   abierto a la vez, porque los celulares se vinculan a «el» proyecto abierto.
-- **Importar maestro**: se elige el CSV que exporta el sistema de gestión y
-  se indica en pantalla qué columna es cada campo. El separador y la
-  codificación se detectan solos.
+- **Importar maestro**: se elige el archivo que exporta el sistema de gestión
+  (Excel o CSV) y se indica en pantalla qué columna es cada campo. El separador
+  y la codificación se detectan solos. Si la misma pieza figura en varias
+  ubicaciones o condiciones, se tildan las columnas que las distinguen en
+  «Una línea distinta por…»: cada combinación es una línea propia (SKU
+  `Part No|Ubicación|Condición`), con el mismo código de barras, y las filas
+  totalmente iguales se suman. Al escanear, el iPhone pregunta cuál de las
+  líneas se está contando (Android todavía no).
 - **Operarios**: cada uno recibe un token, que es con lo que se vincula su
   dispositivo. Con un proyecto abierto, el botón «Sectores» de cada persona
   abre un cuadro para elegir qué ubicaciones le tocan en el conteo en

@@ -82,6 +82,8 @@ test("un código que está en varias líneas ofrece todas, en el orden del recor
   assert.deepEqual(h.opciones.map((o) => o.articulo.id), [11, 10]);
   assert.equal(h.opciones[0].admiteDecimales, false);
   assert.equal(h.opciones[0].codigo, "G-1");
+  // Lo que se elige tiene que servir tal cual para abrir la ficha.
+  assert.equal(h.opciones[0].tipo, "encontrado");
 });
 
 test("un código de una sola línea se resuelve directo", () => {

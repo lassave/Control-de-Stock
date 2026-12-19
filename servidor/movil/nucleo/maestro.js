@@ -43,8 +43,8 @@ export function indexarMaestro(maestro) {
       if (posibles.length === 0) {
         return { tipo: "fuera_de_pasada", codigo, descripcion: existentes[0].descripcion };
       }
-      const hallazgo = (articulo) => ({ articulo, admiteDecimales: admiteDecimales(articulo), codigo });
-      if (posibles.length === 1) return { tipo: "encontrado", ...hallazgo(posibles[0]) };
+      const hallazgo = (articulo) => ({ tipo: "encontrado", articulo, admiteDecimales: admiteDecimales(articulo), codigo });
+      if (posibles.length === 1) return hallazgo(posibles[0]);
       // El operario elige cuál es: el código de barras no distingue entre ellas.
       return { tipo: "varios", codigo, opciones: posibles.map(hallazgo) };
     },

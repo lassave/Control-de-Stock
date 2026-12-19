@@ -7,6 +7,12 @@
   después de correr "Publicar app.bat".
 -->
 
+## 2026-12-19 · Excel y líneas por ubicación
+
+- El maestro se puede importar directo desde Excel (.xlsx), sin pasar por CSV.
+- Nueva opción «Una línea distinta por…»: la misma pieza en distintas ubicaciones o condiciones queda como líneas separadas que comparten código de barras; las filas totalmente iguales se suman.
+- En el iPhone, al escanear un código que está en varias líneas aparece la lista para elegir cuál se cuenta. En Android todavía no: ahí el conteo va a la primera línea.
+
 ## 2026-12-18 · web para iPhone
 
 - Ahora se puede contar con un iPhone: el panel trae la guía para instalar la web del celular en la pantalla de inicio.
