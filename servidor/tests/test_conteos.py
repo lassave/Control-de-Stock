@@ -503,3 +503,66 @@ def test_operario_no_asignado_al_recuento_sigue_cayendo_en_la_general(con, escen
     fila = con.execute("SELECT pasada_id FROM conteo WHERE uuid = 'u-1'").fetchone()
     pasada_1 = proyectos.obtener(con, escenario["proyecto_id"])
     assert fila["pasada_id"] != pasada_2
+
+
+@pytest.fixture
+def con_codigo_compartido(con):
+    """Un mismo código de barras en dos líneas: misma pieza, distinta ubicación."""
+    proyecto_id = proyectos.crear(con, "Cliente Y")
+    contenido = (
+        "sku,detalle,ean\n"
+        "G-1|A-01,Pieza,G-1\n"
+        "G-1|B-02,Pieza,G-1\n"
+        "G-2|A-01,Otra pieza,G-2\n"
+    ).encode("utf-8")
+    importacion.importar(con, proyecto_id, contenido, {
+        "sku": "sku", "descripcion": "detalle", "codigo_barras": "ean",
+    })
+    ids = {
+        fila["sku"]: fila["id"]
+        for fila in con.execute("SELECT id, sku FROM articulo WHERE proyecto_id = ?", (proyecto_id,))
+    }
+    return {"proyecto_id": proyecto_id, "ids": ids, "juan": operarios.crear(con, "Juan")}
+
+
+def test_el_conteo_con_articulo_va_a_la_linea_elegida(con, con_codigo_compartido):
+    e = con_codigo_compartido
+    elegido = e["ids"]["G-1|B-02"]
+
+    resultado = conteos.registrar(
+        con, e["proyecto_id"], e["juan"]["id"], evento("u-1", codigo="G-1", articulo_id=elegido)
+    )
+
+    assert resultado == "registrado"
+    fila = con.execute("SELECT articulo_id FROM conteo WHERE uuid = 'u-1'").fetchone()
+    assert fila["articulo_id"] == elegido
+
+
+def test_el_articulo_tiene_que_tener_ese_codigo(con, con_codigo_compartido):
+    e = con_codigo_compartido
+
+    with pytest.raises(conteos.EventoInvalido):
+        conteos.registrar(
+            con, e["proyecto_id"], e["juan"]["id"],
+            evento("u-1", codigo="G-1", articulo_id=e["ids"]["G-2|A-01"]),
+        )
+
+
+@pytest.mark.parametrize("articulo_id", ["7", 1.5, True, [1]])
+def test_un_articulo_que_no_es_entero_se_rechaza(con, con_codigo_compartido, articulo_id):
+    e = con_codigo_compartido
+
+    with pytest.raises(conteos.EventoInvalido):
+        conteos.registrar(
+            con, e["proyecto_id"], e["juan"]["id"],
+            evento("u-1", codigo="G-1", articulo_id=articulo_id),
+        )
+
+
+def test_sin_articulo_se_sigue_resolviendo_por_codigo(con, con_codigo_compartido):
+    e = con_codigo_compartido
+
+    conteos.registrar(con, e["proyecto_id"], e["juan"]["id"], evento("u-1", codigo="G-2"))
+
+    fila = con.execute("SELECT articulo_id FROM conteo WHERE uuid = 'u-1'").fetchone()
+    assert fila["articulo_id"] == e["ids"]["G-2|A-01"]

@@ -41,22 +41,31 @@ class EventoInvalido(ValueError):
         self.reintentable = reintentable
 
 
-def buscar_por_codigo(con, proyecto_id, codigo):
+def buscar_por_codigo(con, proyecto_id, codigo, articulo_id=None):
     """Busca el artículo por código de barras.
+
+    Un mismo código puede estar en varias líneas (la misma pieza en distinta
+    ubicación o condición). Si el celular ya sabe cuál eligió el operario,
+    manda `articulo_id` y se busca esa línea, siempre que tenga ese código;
+    sin él, gana la primera, que es lo que hacían las apps anteriores.
 
     Devuelve solo campos que pueden viajar a un dispositivo: sin
     stock_sistema ni costo_unitario, por el conteo a ciegas.
     """
+    filtro, parametros = "", (codigo, proyecto_id)
+    if articulo_id is not None:
+        filtro, parametros = "AND a.id = ?", (codigo, proyecto_id, articulo_id)
     fila = con.execute(
         f"""
         SELECT {CAMPOS_PUBLICOS}
         FROM codigo_barras cb
         JOIN articulo a ON a.id = cb.articulo_id
         WHERE cb.codigo = ? AND a.proyecto_id = ? AND a.fusionado_en IS NULL
+        {filtro}
         ORDER BY a.id
         LIMIT 1
         """,
-        (codigo, proyecto_id),
+        parametros,
     ).fetchone()
     return dict(fila) if fila else None
 
@@ -117,6 +126,12 @@ def registrar(con, proyecto_id, operario_id, evento):
         if valor is not None and not isinstance(valor, str):
             raise EventoInvalido(f"«{campo}» tiene que ser un texto")
 
+    articulo_elegido = evento.get("articulo_id")
+    if articulo_elegido is not None and (
+        not isinstance(articulo_elegido, int) or isinstance(articulo_elegido, bool)
+    ):
+        raise EventoInvalido("«articulo_id» tiene que ser un entero")
+
     if _ya_registrado(con, evento["uuid"]):
         return "duplicado"
 
@@ -135,7 +150,7 @@ def registrar(con, proyecto_id, operario_id, evento):
         # ValueError ni sqlite3.Error, y volaría el lote entero.
         raise EventoInvalido("La cantidad es demasiado grande")
 
-    articulo = buscar_por_codigo(con, proyecto_id, evento["codigo"])
+    articulo = buscar_por_codigo(con, proyecto_id, evento["codigo"], articulo_elegido)
     if articulo is None:
         raise EventoInvalido(f"Código desconocido: {evento['codigo']}")
 
