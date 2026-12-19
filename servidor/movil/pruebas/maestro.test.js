@@ -59,3 +59,44 @@ test("articulos trae los códigos de cada uno para poder buscar", () => {
   assert.deepEqual(a3.codigos, []);
   assert.equal(a1.idOrden, 1);
 });
+
+// --- Un mismo código en varias líneas (misma pieza, distinta ubicación o condición) ---
+
+const compartido = {
+  articulos: [
+    { id: 10, id_orden: 2, sku: "G-1|B-02|NORMAL", descripcion: "Pieza", ubicacion: "B-02", unidad: "UN", origen: "importado" },
+    { id: 11, id_orden: 1, sku: "G-1|A-01|NORMAL", descripcion: "Pieza", ubicacion: "A-01", unidad: "UN", origen: "importado" },
+    { id: 12, id_orden: 3, sku: "G-2|A-01|NORMAL", descripcion: "Otra", ubicacion: "A-01", unidad: "UN", origen: "importado" },
+  ],
+  codigos: [
+    { codigo: "G-1", articulo_id: 10 }, { codigo: "G-1", articulo_id: 11 }, { codigo: "G-2", articulo_id: 12 },
+  ],
+  unidades: [{ codigo: "UN", nombre: "Unidad", admite_decimales: 0 }],
+};
+
+test("un código que está en varias líneas ofrece todas, en el orden del recorrido", () => {
+  const h = indexarMaestro(compartido).hallar("G-1", pasada);
+
+  assert.equal(h.tipo, "varios");
+  assert.equal(h.codigo, "G-1");
+  assert.deepEqual(h.opciones.map((o) => o.articulo.id), [11, 10]);
+  assert.equal(h.opciones[0].admiteDecimales, false);
+  assert.equal(h.opciones[0].codigo, "G-1");
+});
+
+test("un código de una sola línea se resuelve directo", () => {
+  assert.equal(indexarMaestro(compartido).hallar("G-2", pasada).tipo, "encontrado");
+});
+
+test("en un recuento parcial solo se ofrecen las líneas marcadas", () => {
+  const h = indexarMaestro(compartido).hallar("G-1", { esParcial: true, articulosPermitidos: [10] });
+
+  assert.equal(h.tipo, "encontrado");
+  assert.equal(h.articulo.id, 10);
+});
+
+test("si ninguna línea del código está marcada, queda fuera de la pasada", () => {
+  const h = indexarMaestro(compartido).hallar("G-1", { esParcial: true, articulosPermitidos: [12] });
+
+  assert.equal(h.tipo, "fuera_de_pasada");
+});

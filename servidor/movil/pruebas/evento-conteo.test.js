@@ -34,3 +34,13 @@ test("sin uuid ni hora dados, los genera", () => {
   assert.match(e.uuid, /^[0-9a-f-]{36}$/);
   assert.match(e.timestampDispositivo, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
 });
+
+test("el artículo elegido viaja con el conteo, para que un código compartido no se confunda", () => {
+  const e = nuevoEvento({ codigo: "G-1", milesimas: 1000, articuloId: 11, ...fijo });
+
+  assert.equal(e.articuloId, 11);
+});
+
+test("sin artículo elegido no hay campo", () => {
+  assert.ok(!("articuloId" in nuevoEvento({ codigo: "G-1", milesimas: 1000, ...fijo })));
+});

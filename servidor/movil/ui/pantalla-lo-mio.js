@@ -8,6 +8,7 @@ import { aTexto } from "../nucleo/cantidades.js";
 import { pendientes } from "../nucleo/plan-de-sincronizacion.js";
 import { el, montar } from "./dom.js";
 import { crudo, html } from "./escapar.js";
+import { elegirLinea } from "./pantalla-elegir-linea.js";
 import { mostrarFicha } from "./pantalla-ficha.js";
 
 function paraLaLista(conteos) {
@@ -99,7 +100,9 @@ export async function mostrarLoMio(contexto) {
   });
 
   async function contarAMano() {
-    const h = indice.hallar(codigoAMano.value.trim(), pasada);
+    let h = indice.hallar(codigoAMano.value.trim(), pasada);
+    if (h.tipo === "varios") h = (await elegirLinea(contexto, h)) ?? { tipo: "cancelado" };
+    if (h.tipo === "cancelado") return;
     if (h.tipo === "desconocido") estado.textContent = `Este código no está en el conteo: ${h.codigo}`;
     else if (h.tipo === "fuera_de_pasada") estado.textContent = `No corresponde a este conteo: ${h.descripcion}`;
     else { estado.textContent = ""; codigoAMano.value = ""; await abrirFicha(h); }

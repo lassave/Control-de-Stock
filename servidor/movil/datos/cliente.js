@@ -79,6 +79,7 @@ function paraEnviar(evento) {
   if (evento.ubicacionReal) salida.ubicacion_real = evento.ubicacionReal;
   if (evento.observaciones) salida.observaciones = evento.observaciones;
   if (evento.anulaUuid) salida.anula_uuid = evento.anulaUuid;
+  if (evento.articuloId) salida.articulo_id = evento.articuloId;
   return salida;
 }
 

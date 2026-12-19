@@ -3,6 +3,7 @@
 import { crearEscaner } from "../camara/escaner.js";
 import { indexarMaestro } from "../nucleo/maestro.js";
 import { el, montar } from "./dom.js";
+import { elegirLinea } from "./pantalla-elegir-linea.js";
 import { mostrarFicha } from "./pantalla-ficha.js";
 
 const SEGUNDOS_ENTRE_LECTURAS_IGUALES = 2;
@@ -28,8 +29,16 @@ export async function mostrarContar(contexto) {
     if (ocupado || (codigo === ultimo.codigo && ahora - ultimo.cuando < SEGUNDOS_ENTRE_LECTURAS_IGUALES * 1000)) return;
     ultimo = { codigo, cuando: ahora };
 
-    const h = indice.hallar(codigo, pasada);
-    if (h.tipo === "desconocido") {
+    let h = indice.hallar(codigo, pasada);
+    if (h.tipo === "varios") {
+      ocupado = true;
+      h = (await elegirLinea(contexto, h)) ?? { tipo: "cancelado" };
+      ocupado = false;
+    }
+    if (h.tipo === "cancelado") {
+      aviso.textContent = "Apuntá al código de barras.";
+      ultimo = { codigo, cuando: Date.now() };
+    } else if (h.tipo === "desconocido") {
       aviso.textContent = `Este código no está en el conteo: ${h.codigo}`;
     } else if (h.tipo === "fuera_de_pasada") {
       aviso.textContent = `No corresponde a este conteo: ${h.descripcion}`;

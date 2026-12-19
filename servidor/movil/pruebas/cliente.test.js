@@ -146,3 +146,14 @@ test("un pedido que nunca contesta se corta y se trata como falta de conexión",
     return true;
   });
 });
+
+test("enviarConteos manda articulo_id cuando el operario eligió la línea", async () => {
+  const f = fetchFalso([ok({ registrados: 1, duplicados: 0, rechazados: [] })]);
+  const evento = {
+    uuid: "u1", codigo: "G-1", cantidad: 1000, timestampDispositivo: "2026-12-18T10:00:00Z", articuloId: 11,
+  };
+
+  await crearCliente("https://x", "t", f).enviarConteos([evento]);
+
+  assert.equal(JSON.parse(f.pedidos[0].cuerpo).conteos[0].articulo_id, 11);
+});

@@ -46,6 +46,7 @@ export async function mostrarFicha(contexto, hallazgo) {
       guardar.disabled = true;
       const evento = nuevoEvento({
         codigo, milesimas, ubicacionReal: ubicacion.value, observaciones: observaciones.value,
+        articuloId: articulo.id,
       });
       await almacen.agregarConteo(evento, { articuloId: articulo.id, pasadaId });
       // Sin esperarla: el conteo ya está guardado en el celular; subirlo es aparte

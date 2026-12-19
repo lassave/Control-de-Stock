@@ -15,6 +15,7 @@ export function nuevoEvento({
   milesimas,
   ubicacionReal = null,
   observaciones = null,
+  articuloId = null,
   uuid = crypto.randomUUID(),
   ahora = new Date(),
 }) {
@@ -23,5 +24,7 @@ export function nuevoEvento({
   const nota = (observaciones ?? "").trim();
   if (ubicacion) evento.ubicacionReal = ubicacion;
   if (nota) evento.observaciones = nota;
+  // Cuando un código está en varias líneas, el servidor no puede adivinar cuál contó.
+  if (articuloId !== null) evento.articuloId = articuloId;
   return evento;
 }
