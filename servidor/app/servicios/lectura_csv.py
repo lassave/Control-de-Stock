@@ -88,6 +88,15 @@ def leer(contenido: bytes) -> tuple[list[str], list[list[str]]]:
     lector = csv.reader(io.StringIO(texto), delimiter=separador)
     todas = [fila for fila in lector if any(celda.strip() for celda in fila)]
 
+    return armar_tabla(todas)
+
+
+def armar_tabla(todas: list[list[str]]) -> tuple[list[str], list[list[str]]]:
+    """De las filas ya partidas a (encabezados, filas).
+
+    Lo comparten el CSV y el Excel: la regla de qué es un encabezado no
+    depende de cómo llegó el archivo.
+    """
     if not todas:
         raise ValueError("El archivo está vacío")
 
