@@ -1550,3 +1550,31 @@ def test_una_clave_que_no_es_una_lista_de_textos_devuelve_400(cliente, proyecto)
     )
 
     assert respuesta.status_code == 400
+
+
+def test_grupos_del_proyecto_con_sus_ubicaciones(cliente, proyecto):
+    csv = (
+        "sku,detalle,rack,ubic\n"
+        "A1,Uno,W1-A0,W1-A0-01\n"
+        "A2,Dos,W1-A0,W1-A0-02\n"
+        "A3,Tres,W1-A0,W1-A0-01\n"
+        "B1,Cuatro,W2-B3,W2-B3-01\n"
+        "C1,Cinco,,SIN-RACK\n"
+    )
+    cliente.post(
+        f"/api/proyectos/{proyecto['id']}/maestro",
+        files={"archivo": ("maestro.csv", csv, "text/csv")},
+        data={"mapeo": '{"sku": "sku", "descripcion": "detalle", "grupo": "rack", "ubicacion": "ubic"}'},
+    )
+
+    respuesta = cliente.get(f"/api/proyectos/{proyecto['id']}/grupos")
+
+    assert respuesta.status_code == 200
+    assert respuesta.json() == [
+        {"grupo": "W1-A0", "ubicaciones": ["W1-A0-01", "W1-A0-02"]},
+        {"grupo": "W2-B3", "ubicaciones": ["W2-B3-01"]},
+    ]
+
+
+def test_grupos_de_proyecto_inexistente_da_404(cliente):
+    assert cliente.get("/api/proyectos/9999/grupos").status_code == 404

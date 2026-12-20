@@ -292,6 +292,16 @@ def listar_ubicaciones(proyecto_id: int, request: Request):
     return asignaciones.ubicaciones_distintas(con, proyecto_id)
 
 
+@router.get("/proyectos/{proyecto_id}/grupos")
+def listar_grupos(proyecto_id: int, request: Request):
+    con = _con(request)
+    try:
+        proyectos.obtener(con, proyecto_id)
+    except ValueError as error:
+        raise _no_encontrada(error) from error
+    return asignaciones.grupos_con_ubicaciones(con, proyecto_id)
+
+
 @router.get("/operarios")
 def listar_operarios(request: Request):
     return asignaciones.operarios_con_ubicaciones(_con(request))

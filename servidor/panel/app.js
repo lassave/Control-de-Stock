@@ -784,12 +784,45 @@ function dibujarOperario(operario, hayProyecto) {
     </li>`;
 }
 
-/** Una casilla de ubicación para el diálogo de sectores, tildada si ya está asignada. */
-function dibujarCasillaUbicacion(ubicacion, asignadas) {
-  const marcada = asignadas.includes(ubicacion) ? " checked" : "";
+/** Lo que el diálogo de sectores está eligiendo: se guarda siempre por ubicación. */
+const eleccionSectores = { ubicaciones: [], grupos: [], elegidas: new Set(), modo: "ubicacion" };
+
+/** Una casilla del diálogo de sectores. `valor` es la ubicación o el grupo. */
+function dibujarCasilla(valor, texto, marcada, parcial = false) {
   return `<label class="casilla">
-    <input type="checkbox" value="${esc(ubicacion)}"${marcada}> ${esc(ubicacion)}
+    <input type="checkbox" value="${esc(valor)}"${marcada ? " checked" : ""}${parcial ? " data-parcial" : ""}> ${esc(texto)}
   </label>`;
+}
+
+function dibujarListaSectores() {
+  const lista = $("#sectores-lista");
+  if (eleccionSectores.modo === "grupo") {
+    lista.innerHTML = eleccionSectores.grupos.map((g) => {
+      const tildadas = g.ubicaciones.filter((u) => eleccionSectores.elegidas.has(u)).length;
+      const todas = tildadas === g.ubicaciones.length;
+      const texto = `${g.grupo} (${g.ubicaciones.length} ubic.)`;
+      return dibujarCasilla(g.grupo, texto, todas, tildadas > 0 && !todas);
+    }).join("");
+    lista.querySelectorAll("input[data-parcial]").forEach((c) => { c.indeterminate = true; });
+  } else {
+    lista.innerHTML = eleccionSectores.ubicaciones.length
+      ? eleccionSectores.ubicaciones.map((u) => dibujarCasilla(u, u, eleccionSectores.elegidas.has(u))).join("")
+      : "<p>El maestro todavía no tiene ubicaciones cargadas.</p>";
+  }
+}
+
+/** Tilda o destilda una ubicación, o todas las de un grupo. */
+function alternarSector(valor, tildada) {
+  const ubicaciones = eleccionSectores.modo === "grupo"
+    ? (eleccionSectores.grupos.find((g) => g.grupo === valor) || { ubicaciones: [] }).ubicaciones
+    : [valor];
+  ubicaciones.forEach((u) => (tildada ? eleccionSectores.elegidas.add(u) : eleccionSectores.elegidas.delete(u)));
+  dibujarListaSectores();
+}
+
+function cambiarModoSectores(modo) {
+  eleccionSectores.modo = modo;
+  dibujarListaSectores();
 }
 
 /**
@@ -812,13 +845,22 @@ async function abrirSectores(operarioId, pasadaId = null, asignadasEnEsaPasada =
     : operario.ubicaciones_asignadas;
 
   try {
-    const ubicaciones = await pedir(`/api/proyectos/${estado.proyecto.id}/ubicaciones`);
+    const base = `/api/proyectos/${estado.proyecto.id}`;
+    const [ubicaciones, grupos] = await Promise.all([
+      pedir(`${base}/ubicaciones`), pedir(`${base}/grupos`),
+    ]);
+
+    eleccionSectores.ubicaciones = ubicaciones;
+    eleccionSectores.grupos = grupos;
+    eleccionSectores.elegidas = new Set(asignadas);
+    eleccionSectores.modo = "ubicacion";
 
     // Por textContent: es el nombre de una persona, dato como cualquier otro.
     $("#sectores-titulo").textContent = `Sectores de ${operario.nombre}`;
-    $("#sectores-lista").innerHTML = ubicaciones.length
-      ? ubicaciones.map((u) => dibujarCasillaUbicacion(u, asignadas)).join("")
-      : "<p>El maestro todavía no tiene ubicaciones cargadas.</p>";
+    // Sin grupos en el maestro no hay nada que elegir por grupo.
+    $("#sectores-modo").classList.toggle("oculta", grupos.length === 0);
+    $("#modo-ubicacion").checked = true;
+    dibujarListaSectores();
 
     $("#dialogo-sectores").dataset.operario = operarioId;
     $("#dialogo-sectores").dataset.pasada = idPasada;
@@ -832,8 +874,7 @@ async function guardarSectores() {
   const dialogo = $("#dialogo-sectores");
   const operarioId = dialogo.dataset.operario;
   const pasadaId = Number(dialogo.dataset.pasada);
-  const ubicaciones = [...dialogo.querySelectorAll("input[type=checkbox]:checked")]
-    .map((casilla) => casilla.value);
+  const ubicaciones = [...eleccionSectores.elegidas];
 
   try {
     await pedir(
@@ -1334,6 +1375,11 @@ function conectarEventos() {
   });
 
   $("#guardar-sectores").addEventListener("click", guardarSectores);
+  $("#sectores-lista").addEventListener("change", (evento) => {
+    if (evento.target.type === "checkbox") alternarSector(evento.target.value, evento.target.checked);
+  });
+  document.querySelectorAll("input[name=modo-sectores]").forEach((radio) =>
+    radio.addEventListener("change", () => cambiarModoSectores(radio.value)));
   $("#cerrar-sectores").addEventListener("click", () => $("#dialogo-sectores").close());
 
   $("#form-operario").addEventListener("submit", async (evento) => {

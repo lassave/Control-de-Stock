@@ -141,6 +141,27 @@ def ubicaciones_distintas(con, proyecto_id):
     return [fila["ubicacion"] for fila in filas]
 
 
+def grupos_con_ubicaciones(con, proyecto_id):
+    """Cada grupo del maestro con las ubicaciones donde tiene artículos.
+
+    Asignar «por grupo» no es otro tipo de asignación: el panel tilda todas las
+    ubicaciones del grupo y se guarda lo de siempre, ubicación por ubicación.
+    Así el celular, el tablero y los recuentos no se enteran de que existe.
+    """
+    filas = con.execute(
+        "SELECT DISTINCT grupo, ubicacion FROM articulo "
+        "WHERE proyecto_id = ? AND fusionado_en IS NULL "
+        "AND grupo IS NOT NULL AND grupo != '' "
+        "AND ubicacion IS NOT NULL AND ubicacion != '' "
+        "ORDER BY grupo, ubicacion",
+        (proyecto_id,),
+    ).fetchall()
+    resultado = {}
+    for fila in filas:
+        resultado.setdefault(fila["grupo"], []).append(fila["ubicacion"])
+    return [{"grupo": g, "ubicaciones": u} for g, u in resultado.items()]
+
+
 def operarios_con_ubicaciones(con):
     """Los operarios activos, cada uno con lo que tiene asignado en **su**
     pasada activa.
