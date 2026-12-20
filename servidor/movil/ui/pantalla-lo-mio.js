@@ -3,6 +3,7 @@
 
 import { indexarMaestro } from "../nucleo/maestro.js";
 import { buscar } from "../nucleo/buscar.js";
+import { prefijoDeCodigos } from "../nucleo/prefijo-de-codigos.js";
 import { armarLista } from "../nucleo/lista-asignada.js";
 import { aTexto } from "../nucleo/cantidades.js";
 import { pendientes } from "../nucleo/plan-de-sincronizacion.js";
@@ -28,6 +29,8 @@ export async function mostrarLoMio(contexto) {
   const codigoAMano = el("input", { type: "text", placeholder: "Código a mano", clase: "campo", inputmode: "numeric" });
 
   let indice = null;
+  // Lo que ya viene escrito en el código a mano (ej. «G-»): el operario tipea los números.
+  let prefijo = "";
   let pasada = { esParcial: false, articulosPermitidos: [] };
 
   async function abrirFicha(hallazgo) {
@@ -42,6 +45,10 @@ export async function mostrarLoMio(contexto) {
     const asignacion = await almacen.asignacion();
     const conteos = await almacen.conteos();
     indice = indexarMaestro(maestro ?? {});
+    const nuevoPrefijo = prefijoDeCodigos((maestro?.codigos ?? []).map((c) => c.codigo));
+    // Solo se reemplaza si el operario no empezó a tipear otra cosa.
+    if (codigoAMano.value === prefijo) codigoAMano.value = nuevoPrefijo;
+    prefijo = nuevoPrefijo;
     pasada = {
       esParcial: asignacion?.es_parcial ?? false,
       articulosPermitidos: asignacion?.articulos_permitidos ?? [],
@@ -100,12 +107,15 @@ export async function mostrarLoMio(contexto) {
   });
 
   async function contarAMano() {
-    let h = indice.hallar(codigoAMano.value.trim(), pasada);
+    const escrito = codigoAMano.value.trim();
+    // Solo el prefijo: todavía no escribió nada.
+    if (escrito === "" || escrito === prefijo) return;
+    let h = indice.hallar(escrito, pasada);
     if (h.tipo === "varios") h = (await elegirLinea(contexto, h)) ?? { tipo: "cancelado" };
     if (h.tipo === "cancelado") return;
     if (h.tipo === "desconocido") estado.textContent = `Este código no está en el conteo: ${h.codigo}`;
     else if (h.tipo === "fuera_de_pasada") estado.textContent = `No corresponde a este conteo: ${h.descripcion}`;
-    else { estado.textContent = ""; codigoAMano.value = ""; await abrirFicha(h); }
+    else { estado.textContent = ""; codigoAMano.value = prefijo; await abrirFicha(h); }
   }
 
   async function enviarYActualizar() {

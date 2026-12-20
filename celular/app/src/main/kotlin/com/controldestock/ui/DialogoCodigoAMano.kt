@@ -31,8 +31,13 @@ import androidx.compose.ui.unit.sp
  * duplicar el timbre, el aviso de repetido y el alta rápida.
  */
 @Composable
-fun DialogoCodigoAMano(alConfirmar: (String) -> Unit, alCancelar: () -> Unit) {
-    var texto by remember { mutableStateOf("") }
+fun DialogoCodigoAMano(
+    alConfirmar: (String) -> Unit,
+    alCancelar: () -> Unit,
+    // Lo que ya viene escrito (ej. «G-»): el operario tipea solo los números.
+    prefijo: String = "",
+) {
+    var texto by remember(prefijo) { mutableStateOf(prefijo) }
 
     AlertDialog(
         onDismissRequest = alCancelar,
@@ -51,7 +56,7 @@ fun DialogoCodigoAMano(alConfirmar: (String) -> Unit, alCancelar: () -> Unit) {
                 TecladoNumerico(
                     alTocar = { tecla ->
                         texto = when (tecla) {
-                            "C" -> ""
+                            "C" -> prefijo
                             "," -> texto
                             else -> texto + tecla
                         }
@@ -61,7 +66,7 @@ fun DialogoCodigoAMano(alConfirmar: (String) -> Unit, alCancelar: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = { alConfirmar(texto) }, enabled = texto.isNotEmpty()) {
+            TextButton(onClick = { alConfirmar(texto) }, enabled = texto.isNotEmpty() && texto != prefijo) {
                 Text("Confirmar")
             }
         },

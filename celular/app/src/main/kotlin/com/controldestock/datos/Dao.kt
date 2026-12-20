@@ -36,6 +36,10 @@ interface MaestroDao {
     )
     suspend fun porCodigo(codigo: String): ArticuloEntidad?
 
+    /** Todos los códigos del maestro, para detectar el prefijo que comparten. */
+    @Query("SELECT codigo FROM codigo")
+    suspend fun codigos(): List<String>
+
     /** Todas las líneas que comparten el código, en el orden del recorrido. */
     @Query(
         """

@@ -12,6 +12,7 @@
 - El maestro se puede importar directo desde Excel (.xlsx), sin pasar por CSV.
 - Nueva opción «Una línea distinta por…»: la misma pieza en distintas ubicaciones o condiciones queda como líneas separadas que comparten código de barras; las filas totalmente iguales se suman.
 - Solo se suman las filas idénticas, costo incluido: nunca se promedia el costo. Si la misma pieza, ubicación y condición trae otro costo, queda como otra línea (`…#2`).
+- El código a mano ya viene con el comienzo que comparten los códigos del maestro (por ejemplo «G-»): solo se tipean los números. Se detecta solo; con códigos numéricos no cambia nada.
 - En Android y en el iPhone, al escanear un código que está en varias líneas aparece la lista para elegir cuál se cuenta. Las apps de Android hay que actualizarlas.
 
 ## 2026-12-18 · web para iPhone

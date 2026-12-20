@@ -34,6 +34,7 @@ import com.controldestock.datos.PreferenciasDeTema
 import com.controldestock.datos.UnidadEntidad
 import com.controldestock.datos.VinculacionEntidad
 import com.controldestock.nucleo.ConteoLocal
+import com.controldestock.nucleo.PrefijoDeCodigos
 import com.controldestock.nucleo.DatosDelQr
 import com.controldestock.nucleo.OperarioParaIdentificar
 import com.controldestock.nucleo.RelojDelSistema
@@ -128,6 +129,9 @@ private fun App(base: BaseLocal, oscuro: Boolean, version: String, alCambiarTema
     // lectura de cámara en el medio le pisa el código que el operario está
     // tipeando a mano.
     var ingresandoAMano by remember { mutableStateOf(false) }
+    // El comienzo que comparten los códigos del maestro (ej. «G-»), ya escrito al
+    // ingresar a mano.
+    var prefijoAMano by remember { mutableStateOf("") }
     // Buscar un producto por texto: mismo tratamiento que `ingresandoAMano`,
     // pausa la cámara y el botón atrás lo cierra antes que la ficha.
     var buscando by remember { mutableStateOf(false) }
@@ -342,6 +346,12 @@ private fun App(base: BaseLocal, oscuro: Boolean, version: String, alCambiarTema
             val h = contador.buscarPorId(articuloId) ?: return@launch
             previos = contador.conteosDe(h.articulo)
             hallazgo = h
+        }
+    }
+
+    LaunchedEffect(ingresandoAMano) {
+        if (ingresandoAMano) {
+            prefijoAMano = PrefijoDeCodigos.de(base.maestroDao().codigos())
         }
     }
 
@@ -650,6 +660,7 @@ private fun App(base: BaseLocal, oscuro: Boolean, version: String, alCambiarTema
 
             if (ingresandoAMano) {
                 DialogoCodigoAMano(
+                    prefijo = prefijoAMano,
                     // El orden importa: `ingresandoAMano` tiene que quedar
                     // en `false` antes de llamar a `leerCodigo`, porque esa
                     // función arranca revisando `fichaAbierta` y con el
