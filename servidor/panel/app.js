@@ -202,7 +202,13 @@ async function refrescarTablero() {
 // El refresco automático no puede tirar abajo el panel. Si el servidor no
 // contesta —el equipo se durmió, se cayó el wifi del depósito— se avisa y se
 // sigue intentando, en vez de dejar una pantalla congelada que miente.
+// Una conexión lenta puede hacer que el ciclo siguiente arranque antes de que
+// termine el anterior: sin esta bandera las dos respuestas pelean por pintar.
+let refrescando = false;
+
 async function refrescarSinRomper() {
+  if (refrescando) return;
+  refrescando = true;
   try {
     await refrescarTablero();
     await refrescarReparto();
@@ -211,6 +217,8 @@ async function refrescarSinRomper() {
   } catch (error) {
     $("#proyecto-actual").classList.add("error");
     $("#proyecto-actual").textContent = `Sin conexión con el servidor (${error.message})`;
+  } finally {
+    refrescando = false;
   }
 }
 
@@ -1210,6 +1218,13 @@ function mostrarSubvistaConfiguracion(nombre) {
 
 function conectarEventos() {
   conectarEventosDeAuth();
+
+  // Los navegadores frenan el setInterval de una pestaña en segundo plano: al
+  // volver, refresca al toque en vez de esperar al próximo ciclo.
+  document.addEventListener("visibilitychange", () => {
+    // Solo con el panel ya abierto: en la pantalla de ingreso no hay nada que refrescar.
+    if (document.visibilityState === "visible" && refrescoIniciado) refrescarSinRomper();
+  });
   $("#cambiar-tema").addEventListener("click", alternarTema);
 
   document.querySelectorAll(".pestanas button").forEach((boton) => {

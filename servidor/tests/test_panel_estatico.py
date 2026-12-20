@@ -440,3 +440,38 @@ def test_el_panel_acepta_excel_y_deja_elegir_la_clave_de_cada_linea():
     assert ".xlsx" in html
     assert 'id="clave-columnas"' in html
     assert 'cuerpo.append("clave"' in js
+
+
+def _funcion_refrescar_sin_romper():
+    js = (RUTA_PANEL / "app.js").read_text(encoding="utf-8")
+    inicio = js.index("async function refrescarSinRomper()")
+    return js[inicio:js.index("\n}\n", inicio)]
+
+
+def test_un_refresco_en_curso_no_deja_arrancar_otro():
+    # Con una conexión lenta el siguiente ciclo de 4 s pisaría al anterior y las
+    # dos respuestas pelearían por pintar la pantalla.
+    js = (RUTA_PANEL / "app.js").read_text(encoding="utf-8")
+    funcion = _funcion_refrescar_sin_romper()
+
+    assert "let refrescando = false;" in js
+    assert "if (refrescando) return;" in funcion
+    assert funcion.index("if (refrescando) return;") < funcion.index("refrescando = true;")
+
+
+def test_la_bandera_de_refresco_se_baja_siempre_aunque_falle_el_pedido():
+    funcion = _funcion_refrescar_sin_romper()
+
+    assert "finally {" in funcion
+    assert funcion.index("finally {") < funcion.index("refrescando = false;")
+
+
+def test_al_volver_a_la_pestana_se_refresca_al_toque():
+    # Los navegadores frenan el setInterval de una pestaña en segundo plano.
+    js = (RUTA_PANEL / "app.js").read_text(encoding="utf-8")
+
+    assert 'document.addEventListener("visibilitychange"' in js
+    escucha = js[js.index('document.addEventListener("visibilitychange"'):]
+    escucha = escucha[:escucha.index("});") + 3]
+    assert 'document.visibilityState === "visible"' in escucha
+    assert "refrescarSinRomper()" in escucha
