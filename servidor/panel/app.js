@@ -1235,6 +1235,18 @@ function conectarEventos() {
   });
   $("#cambiar-tema").addEventListener("click", alternarTema);
 
+  // A pedido, para cuando el conteo de un operario tarda en llegar: pide los
+  // datos al servidor en ese momento, no un refresco de pantalla (nada de
+  // location.reload, que además perdería los filtros y lo desplegado).
+  $("#actualizar-ahora").addEventListener("click", async () => {
+    const boton = $("#actualizar-ahora");
+    boton.disabled = true;
+    boton.textContent = "🔄 Actualizando...";
+    await refrescarSinRomper();
+    boton.disabled = false;
+    boton.textContent = "🔄 Actualizar";
+  });
+
   document.querySelectorAll(".pestanas button").forEach((boton) => {
     boton.addEventListener("click", () => {
       document.querySelectorAll(".pestanas button")

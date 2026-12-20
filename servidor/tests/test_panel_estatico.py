@@ -477,6 +477,36 @@ def test_al_volver_a_la_pestana_se_refresca_al_toque():
     assert "refrescarSinRomper()" in escucha
 
 
+def test_el_boton_de_actualizar_esta_en_la_barra():
+    html = (RUTA_PANEL / "index.html").read_text(encoding="utf-8")
+
+    barra = html[html.index('id="barra-derecha"'):html.index('id="proyecto-actual"')]
+    assert 'id="actualizar-ahora"' in barra
+
+
+def _funcion_click_actualizar():
+    js = (RUTA_PANEL / "app.js").read_text(encoding="utf-8")
+    inicio = js.index('$("#actualizar-ahora").addEventListener("click"')
+    return js[inicio:js.index("});", inicio) + 3]
+
+
+def test_el_boton_de_actualizar_pide_los_datos_al_servidor():
+    # No puede ser un refresco de pantalla (location.reload): tiene que
+    # pedirle los datos al servidor en ese momento, igual que el automático.
+    funcion = _funcion_click_actualizar()
+
+    assert "refrescarSinRomper()" in funcion
+    assert "location.reload" not in funcion
+
+
+def test_el_boton_de_actualizar_avisa_mientras_pide_los_datos():
+    # Sin esto, con la red lenta, parece que el click no hizo nada.
+    funcion = _funcion_click_actualizar()
+
+    assert "disabled = true" in funcion
+    assert "disabled = false" in funcion
+
+
 def test_las_columnas_opcionales_del_tablero_se_pueden_esconder():
     html = (RUTA_PANEL / "index.html").read_text(encoding="utf-8")
     js = (RUTA_PANEL / "app.js").read_text(encoding="utf-8")
