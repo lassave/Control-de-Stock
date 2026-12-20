@@ -148,6 +148,15 @@ Con la variable puesta:
 
 Sin la variable, todo sigue como en el depósito (IP local, HTTP 8000 y HTTPS 8443).
 
+### Proxy en otra máquina (por ejemplo un NAS)
+
+Si el proxy que pone el HTTPS no corre en esta PC sino en otra máquina de la red
+(un NAS Synology, otro servidor), llega por la IP de la red y no por `localhost`.
+En ese caso hay que poner además `CONTROL_DE_STOCK_PROXY_REMOTO=1`: el servidor
+sigue escuchando en toda la red (`0.0.0.0:8000`) en vez de solo en `127.0.0.1`.
+Con ese modo conviene que el firewall deje pasar el puerto 8000 únicamente desde
+la IP del proxy, porque el servidor ya no está protegido por escuchar solo en local.
+
 ## La base de datos
 
 Todo vive en `servidor/inventario.db`. Copiar ese archivo respalda el

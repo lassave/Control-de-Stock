@@ -58,6 +58,21 @@ def test_con_direccion_publica_se_escucha_solo_en_local(con_publica):
     assert direccion.host_de_escucha() == "127.0.0.1"
 
 
+def test_con_proxy_en_otra_maquina_se_escucha_en_toda_la_red(con_publica, monkeypatch):
+    # Un NAS u otra PC hace de proxy y llega por la IP de la red, no por localhost.
+    monkeypatch.setenv(direccion.VARIABLE_PROXY_REMOTO, "1")
+
+    assert direccion.proxy_remoto() is True
+    assert direccion.host_de_escucha() == "0.0.0.0"
+
+
+def test_sin_la_variable_de_proxy_remoto_se_escucha_solo_en_local(con_publica, monkeypatch):
+    monkeypatch.delenv(direccion.VARIABLE_PROXY_REMOTO, raising=False)
+
+    assert direccion.proxy_remoto() is False
+    assert direccion.host_de_escucha() == "127.0.0.1"
+
+
 def test_sin_direccion_publica_se_escucha_en_toda_la_red(sin_publica):
     assert direccion.host_de_escucha() == "0.0.0.0"
 
