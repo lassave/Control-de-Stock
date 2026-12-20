@@ -40,8 +40,27 @@ def test_resumen_tiene_las_columnas_del_spec(con, escenario):
         "id_orden", "tipo", "material", "sku", "codigos_de_barra", "descripcion",
         "grupo", "ubicacion", "ubicacion_real", "unidad", "stock_sistema",
         "ultimo_conteo", "dif", "costo_unitario", "dif_valorizada",
-        "estado", "fecha", "observaciones",
+        "estado", "contado_por", "fecha", "observaciones",
     ]
+
+
+def test_el_resumen_dice_quien_conto_cada_articulo(con, escenario):
+    filas = leer_csv(exportacion.resumen_por_sku(con, escenario["proyecto_id"]))
+
+    assert next(f for f in filas if f["sku"] == "A")["contado_por"] == "Juan"
+    assert next(f for f in filas if f["sku"] == "B")["contado_por"] == ""
+
+
+def test_si_contaron_dos_el_resumen_los_lista_separados_por_barra(con, escenario):
+    maria = operarios.crear(con, "Maria")
+    conteos.registrar(con, escenario["proyecto_id"], maria["id"], {
+        "uuid": "u-2", "codigo": "A", "cantidad": 1000,
+        "timestamp_dispositivo": "2026-08-10T10:00:00Z",
+    })
+
+    filas = leer_csv(exportacion.resumen_por_sku(con, escenario["proyecto_id"]))
+
+    assert next(f for f in filas if f["sku"] == "A")["contado_por"] == "Juan | Maria"
 
 
 def test_cantidades_salen_con_coma_decimal(con, escenario):

@@ -17,7 +17,7 @@ COLUMNAS_RESUMEN = [
     "id_orden", "tipo", "material", "sku", "codigos_de_barra", "descripcion",
     "grupo", "ubicacion", "ubicacion_real", "unidad", "stock_sistema",
     "ultimo_conteo", "dif", "costo_unitario", "dif_valorizada",
-    "estado", "fecha", "observaciones",
+    "estado", "contado_por", "fecha", "observaciones",
 ]
 
 COLUMNAS_DETALLE = [
@@ -71,6 +71,8 @@ def resumen_por_sku(con, proyecto_id, filtros=None):
             "costo_unitario": _centavos(fila["costo_unitario"]),
             "dif_valorizada": _centavos(fila["dif_valorizada"]),
             "estado": fila["estado"],
+            # Quién tiene el conteo vigente: es lo que se mira en el Excel.
+            "contado_por": " | ".join(fila["contado_por"]),
             "fecha": fila["fecha"] or "",
             "observaciones": fila["observaciones"] or "",
         })

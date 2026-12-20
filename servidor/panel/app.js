@@ -98,14 +98,7 @@ function dibujarFila(fila) {
     ? `<span class="marca" title="Revisar antes de recontar: ` +
       `${esc(fila.posible_error_carga)}">⌨ ${esc(fila.posible_error_carga)}</span>`
     : "";
-  // Sin nadie asignado es la fila que más importa detectar: es la que corre
-  // riesgo de no contarse. Se marca acá, no solo en el reparto, porque el
-  // tablero es lo primero que se mira.
-  const asignadoA = fila.asignado_a.length
-    ? fila.asignado_a.map((n) => esc(n)).join(", ")
-    : `<span class="marca" title="Ninguna persona tiene esta ubicación ` +
-      `asignada.">⚑ sin asignar</span>`;
-  // Quién contó, que puede ser otro distinto de a quien le tocaba.
+  // Quién tiene el conteo vigente: es lo que importa al exportar.
   const contadoPor = fila.contado_por.map((n) => esc(n)).join(", ");
   const fueraDeSector = fila.fuera_asignacion
     ? `<span class="marca" title="Alguno de los conteos de este artículo se ` +
@@ -134,7 +127,6 @@ function dibujarFila(fila) {
       <td data-col="grupo">${esc(fila.grupo)}</td>
       <td data-col="ubicacion">${esc(fila.ubicacion)}</td>
       <td>${esc(fila.ubicacion_real)}</td>
-      <td>${asignadoA}</td>
       <td>${contadoPor}</td>
       <td>${esc(fila.unidad)}</td>
       <td class="num">${esc(milesimasATexto(fila.stock_sistema))}</td>

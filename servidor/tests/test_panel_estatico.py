@@ -288,13 +288,13 @@ def test_reparto_exporta_con_los_filtros():
     assert "exportar/reparto?" in contenido
 
 
-def test_el_tablero_muestra_asignado_a_y_fuera_de_sector_como_columnas_propias():
+def test_el_tablero_muestra_contado_por_y_fuera_de_sector_como_columnas_propias():
     html = (RUTA_PANEL / "index.html").read_text(encoding="utf-8")
     js = (RUTA_PANEL / "app.js").read_text(encoding="utf-8")
 
-    assert "<th>Asignado a</th>" in html
+    assert "<th>Contado por</th>" in html
     assert "<th>Fuera de sector</th>" in html
-    assert "asignado_a.map((n) => esc(n))" in js
+    assert "contado_por.map((n) => esc(n))" in js
 
 
 def test_los_operarios_asignados_se_muestran_uno_al_lado_del_otro():
@@ -340,7 +340,7 @@ def test_reparto_escapa_cada_nombre_por_separado():
     """Cada nombre se escapa antes de unirse, no la lista entera después."""
     contenido = (RUTA_PANEL / "app.js").read_text(encoding="utf-8")
 
-    assert "asignado_a.map((n) => esc(n))" in contenido  # columna del tablero
+    assert "contado_por.map((n) => esc(n))" in contenido  # columna del tablero
     assert 'operario.ubicaciones\n    .map((u) => `<span class="chip-ubicacion">${esc(u)}' in contenido  # tarjeta de operario
 
 
@@ -490,11 +490,13 @@ def test_las_columnas_opcionales_del_tablero_se_pueden_esconder():
     ).read_text(encoding="utf-8")
 
 
-def test_el_tablero_muestra_quien_conto_al_lado_de_a_quien_le_toca():
+def test_el_tablero_muestra_solo_quien_conto_y_no_a_quien_le_tocaba():
     html = (RUTA_PANEL / "index.html").read_text(encoding="utf-8")
     js = (RUTA_PANEL / "app.js").read_text(encoding="utf-8")
+    tabla = html[html.index('<table id="tabla">'):html.index("</thead>", html.index('<table id="tabla">'))]
 
-    assert html.index("Asignado a") < html.index("Contado por") < html.index("<th>Un.</th>")
+    assert "Contado por" in tabla
+    assert "Asignado a" not in tabla
     assert "fila.contado_por" in js
     # Los nombres son datos como cualquier otro: se escapan.
     assert "esc(n)" in js[js.index("fila.contado_por"):js.index("fila.contado_por") + 200]
