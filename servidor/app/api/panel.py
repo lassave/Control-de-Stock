@@ -233,6 +233,7 @@ def ver_tablero(
         return {
             "filas": tablero.filas(con, proyecto_id, filtros),
             "resumen": tablero.resumen(con, proyecto_id),
+            "columnas_con_datos": tablero.columnas_con_datos(con, proyecto_id),
         }
     except ValueError as error:
         raise _no_encontrada(error) from error

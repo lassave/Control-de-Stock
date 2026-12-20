@@ -590,3 +590,7 @@ button.enlace {
 .clave { margin: 1rem 0; border: 1px solid var(--borde, #ccd); border-radius: 6px; padding: .5rem 1rem; }
 .clave legend { font-weight: 600; padding: 0 .4rem; }
 .opcion-clave { display: inline-block; margin: .2rem 1rem .2rem 0; }
+
+/* El atributo hidden pierde contra un display explícito: las celdas y los
+   filtros escondidos tienen que desaparecer de verdad. */
+#tabla [hidden], .filtros [hidden] { display: none !important; }

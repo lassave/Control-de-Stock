@@ -124,13 +124,13 @@ function dibujarFila(fila) {
   return `
     <tr${claseFila ? ` class="${claseFila}"` : ""}>
       <td class="num">${esc(fila.id_orden)}</td>
-      <td>${esc(fila.tipo)}</td>
-      <td>${esc(fila.material)}</td>
+      <td data-col="tipo">${esc(fila.tipo)}</td>
+      <td data-col="material">${esc(fila.material)}</td>
       <td class="sku">${esc(fila.sku)} ${agregado}</td>
-      <td>${esc(fila.codigos_de_barra)}</td>
+      <td data-col="codigos_de_barra">${esc(fila.codigos_de_barra)}</td>
       <td>${esc(fila.descripcion)}</td>
-      <td>${esc(fila.grupo)}</td>
-      <td>${esc(fila.ubicacion)}</td>
+      <td data-col="grupo">${esc(fila.grupo)}</td>
+      <td data-col="ubicacion">${esc(fila.ubicacion)}</td>
       <td>${esc(fila.ubicacion_real)}</td>
       <td>${asignadoA}</td>
       <td>${esc(fila.unidad)}</td>
@@ -149,6 +149,18 @@ function dibujarFila(fila) {
 
 function dibujarFilas(filas) {
   $("#tabla tbody").innerHTML = filas.map(dibujarFila).join("");
+}
+
+// Las columnas que el Excel no trajo (no se emparejaron al importar) no se
+// dibujan: una columna vacía solo ocupa lugar. El servidor dice cuáles tienen
+// datos en todo el proyecto, así filtrar no las hace aparecer y desaparecer.
+function mostrarColumnasConDatos(conDatos) {
+  document.querySelectorAll("#tabla [data-col]").forEach((celda) => {
+    celda.hidden = !conDatos.includes(celda.dataset.col);
+  });
+  // Un filtro por una columna que no existe no filtra nada.
+  $("#filtro-grupo").hidden = !conDatos.includes("grupo");
+  $("#filtro-ubicacion").hidden = !conDatos.includes("ubicacion");
 }
 
 function completarOpciones(select, valores, rotuloTodos) {
@@ -187,6 +199,7 @@ async function refrescarTablero() {
 
   dibujarMetricas(datos.resumen);
   dibujarFilas(datos.filas);
+  mostrarColumnasConDatos(datos.columnas_con_datos || []);
   actualizarEnlacesDeExportacion();
 
   completarOpciones($("#filtro-grupo"),

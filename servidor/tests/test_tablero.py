@@ -467,3 +467,44 @@ def test_una_correccion_vuelve_a_un_solo_conteo_vigente(con, escenario):
 
     assert fila["conteos_vigentes"] == 1
     assert fila["ultimo_conteo"] == 7000
+
+
+# --- columnas que el Excel no trajo ---------------------------------------------
+
+def _importar(con, csv, mapeo):
+    proyecto_id = proyectos.crear(con, "Otro cliente")
+    importacion.importar(con, proyecto_id, csv.encode("utf-8"), mapeo)
+    return proyecto_id
+
+
+def test_las_columnas_sin_datos_no_figuran(con):
+    # El Excel solo trajo SKU, descripción y ubicación.
+    proyecto_id = _importar(
+        con, "sku,detalle,ubic\nA,Tornillo,P-1\nB,Tuerca,P-2\n",
+        {"sku": "sku", "descripcion": "detalle", "ubicacion": "ubic"},
+    )
+
+    assert tablero.columnas_con_datos(con, proyecto_id) == ["ubicacion"]
+
+
+def test_las_columnas_con_datos_figuran(con, escenario):
+    # El escenario trae grupo y ubicación.
+    assert tablero.columnas_con_datos(con, escenario["proyecto_id"]) == ["grupo", "ubicacion"]
+
+
+def test_una_columna_con_un_solo_dato_figura(con):
+    proyecto_id = _importar(
+        con, "sku,detalle,tipo\nA,Tornillo,\nB,Tuerca,Ferreteria\n",
+        {"sku": "sku", "descripcion": "detalle", "tipo": "tipo"},
+    )
+
+    assert tablero.columnas_con_datos(con, proyecto_id) == ["tipo"]
+
+
+def test_el_codigo_de_barras_figura_si_el_excel_lo_trajo(con):
+    proyecto_id = _importar(
+        con, "sku,detalle,cb\nA,Tornillo,7791\n",
+        {"sku": "sku", "descripcion": "detalle", "codigo_barras": "cb"},
+    )
+
+    assert "codigos_de_barra" in tablero.columnas_con_datos(con, proyecto_id)

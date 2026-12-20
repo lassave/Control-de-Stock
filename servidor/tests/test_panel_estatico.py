@@ -475,3 +475,16 @@ def test_al_volver_a_la_pestana_se_refresca_al_toque():
     escucha = escucha[:escucha.index("});") + 3]
     assert 'document.visibilityState === "visible"' in escucha
     assert "refrescarSinRomper()" in escucha
+
+
+def test_las_columnas_opcionales_del_tablero_se_pueden_esconder():
+    html = (RUTA_PANEL / "index.html").read_text(encoding="utf-8")
+    js = (RUTA_PANEL / "app.js").read_text(encoding="utf-8")
+
+    for columna in ("tipo", "material", "codigos_de_barra", "grupo", "ubicacion"):
+        assert f'<th data-col="{columna}"' in html
+        assert f'<td data-col="{columna}"' in js
+    assert "columnas_con_datos" in js
+    assert "data-col" in (RUTA_PANEL / "estilos.css").read_text(encoding="utf-8") or "[hidden]" in (
+        RUTA_PANEL / "estilos.css"
+    ).read_text(encoding="utf-8")

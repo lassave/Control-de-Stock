@@ -1578,3 +1578,11 @@ def test_grupos_del_proyecto_con_sus_ubicaciones(cliente, proyecto):
 
 def test_grupos_de_proyecto_inexistente_da_404(cliente):
     assert cliente.get("/api/proyectos/9999/grupos").status_code == 404
+
+
+def test_el_tablero_informa_que_columnas_tienen_datos(cliente, proyecto):
+    importar_con_ubicacion(cliente, proyecto["id"])
+
+    cuerpo = cliente.get(f"/api/proyectos/{proyecto['id']}/tablero").json()
+
+    assert cuerpo["columnas_con_datos"] == ["ubicacion"]

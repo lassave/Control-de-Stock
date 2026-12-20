@@ -250,6 +250,42 @@ def filas(con, proyecto_id, filtros=None):
     return resultado
 
 
+# Las columnas del tablero que vienen del Excel y pueden faltar, en el orden en que
+# se dibujan. SKU y descripción son obligatorias y no figuran acá.
+COLUMNAS_OPCIONALES = ("tipo", "material", "codigos_de_barra", "grupo", "ubicacion")
+
+
+def columnas_con_datos(con, proyecto_id):
+    """Cuáles de las columnas opcionales tienen algún dato en este proyecto.
+
+    Una columna que el Excel no trajo —no se emparejó al importar— no tiene nada
+    que mostrar: el tablero la esconde en vez de dibujar una columna vacía. Se
+    mira todo el proyecto y no las filas filtradas, para que filtrar no haga
+    aparecer y desaparecer columnas.
+    """
+    def alguno(columna):
+        return con.execute(
+            f"SELECT 1 FROM articulo WHERE proyecto_id = ? AND fusionado_en IS NULL "
+            f"AND {columna} IS NOT NULL AND {columna} != '' LIMIT 1",
+            (proyecto_id,),
+        ).fetchone() is not None
+
+    def algun_codigo():
+        return con.execute(
+            "SELECT 1 FROM codigo_barras c JOIN articulo a ON a.id = c.articulo_id "
+            "WHERE a.proyecto_id = ? AND a.fusionado_en IS NULL "
+            # Sin columna de código de barras la importación usa el SKU como código:
+            # eso no vino del Excel, es lo mismo que ya muestra la columna SKU.
+            "AND c.codigo != a.sku LIMIT 1",
+            (proyecto_id,),
+        ).fetchone() is not None
+
+    return [
+        columna for columna in COLUMNAS_OPCIONALES
+        if (algun_codigo() if columna == "codigos_de_barra" else alguno(columna))
+    ]
+
+
 def resumen(con, proyecto_id):
     """Las métricas de cabecera del tablero."""
     todas = filas(con, proyecto_id)
