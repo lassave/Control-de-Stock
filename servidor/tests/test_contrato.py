@@ -186,7 +186,7 @@ def test_mis_ubicaciones_viene_envuelto_y_no_como_lista_pelada():
 
     assert set(datos) == {
         "pasada_id", "pasada_numero", "pasada_etiqueta", "es_parcial",
-        "articulos_permitidos", "ubicaciones",
+        "articulos_permitidos", "ubicaciones", "contados",
     }
     assert isinstance(datos["ubicaciones"], list)
     assert datos["ubicaciones"], "capturalo con una ubicación asignada"

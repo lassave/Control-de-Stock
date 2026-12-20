@@ -43,6 +43,29 @@ def de_operario(con, pasada_id, operario_id):
     return [fila["ubicacion"] for fila in filas]
 
 
+def contados_en_pasada(con, pasada_id):
+    """Lo que ya está contado en esta pasada, por quien sea.
+
+    Es lo que le permite al celular avisar «ya fue contado por Juan» antes de
+    cargar algo encima. Va el uuid porque corregir es anular ese conteo, pero no
+    la cantidad: el conteo es ciego y lo que contó otro no se le muestra a nadie.
+    Una anulación y el conteo que anula no figuran: ya no valen.
+    """
+    filas = con.execute(
+        """
+        SELECT c.articulo_id, c.uuid, c.operario_id, o.nombre AS operario
+        FROM conteo c
+        JOIN operario o ON o.id = c.operario_id
+        WHERE c.pasada_id = ?
+          AND c.anula_uuid IS NULL
+          AND c.uuid NOT IN (SELECT anula_uuid FROM conteo WHERE anula_uuid IS NOT NULL)
+        ORDER BY c.rowid
+        """,
+        (pasada_id,),
+    ).fetchall()
+    return [dict(fila) for fila in filas]
+
+
 def de_operario_en_proyecto(con, proyecto_id, operario_id):
     """Lo que le toca al operario en su pasada activa de este proyecto.
 
@@ -67,6 +90,7 @@ def de_operario_en_proyecto(con, proyecto_id, operario_id):
         "es_parcial": es_parcial,
         "articulos_permitidos": pasada_item.de_pasada(con, pasada["id"]) if es_parcial else [],
         "ubicaciones": de_operario(con, pasada["id"], operario_id),
+        "contados": contados_en_pasada(con, pasada["id"]),
     }
 
 

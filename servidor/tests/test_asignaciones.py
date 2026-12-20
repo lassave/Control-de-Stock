@@ -309,3 +309,69 @@ def test_operarios_con_ubicaciones_ajeno_al_recuento_muestra_lo_general(con, esc
     juan = next(o for o in lista if o["id"] == escenario["juan"]["id"])
 
     assert juan["ubicaciones_asignadas"] == ["Deposito A"]
+
+
+# --- «contados»: lo que ya contó cualquiera en la pasada del operario ---------
+
+def _contar(con, escenario, operario, sku, uuid, anula=None, cantidad=5000):
+    from app.repos import conteos
+
+    conteos.registrar(con, escenario["proyecto_id"], operario["id"], {
+        "uuid": uuid, "codigo": sku, "cantidad": 0 if anula else cantidad,
+        "timestamp_dispositivo": "2026-12-20T10:00:00Z",
+        **({"anula_uuid": anula} if anula else {}),
+    })
+
+
+def test_contados_trae_lo_que_conto_otro_operario_con_su_nombre(con, escenario):
+    maria = operarios.crear(con, "Maria")
+    _contar(con, escenario, maria, "A", "u-maria")
+
+    resultado = asignaciones.de_operario_en_proyecto(
+        con, escenario["proyecto_id"], escenario["juan"]["id"]
+    )
+
+    assert len(resultado["contados"]) == 1
+    contado = resultado["contados"][0]
+    assert contado["uuid"] == "u-maria"
+    assert contado["operario_id"] == maria["id"]
+    assert contado["operario"] == "Maria"
+    assert "cantidad" not in contado  # el conteo es ciego: no se cuenta cuánto contó
+
+
+def test_contados_no_incluye_lo_anulado_ni_la_anulacion(con, escenario):
+    maria = operarios.crear(con, "Maria")
+    _contar(con, escenario, maria, "A", "u-1")
+    _contar(con, escenario, maria, "A", "u-2", anula="u-1")
+    _contar(con, escenario, maria, "A", "u-3", cantidad=7000)
+
+    resultado = asignaciones.de_operario_en_proyecto(
+        con, escenario["proyecto_id"], escenario["juan"]["id"]
+    )
+
+    assert [c["uuid"] for c in resultado["contados"]] == ["u-3"]
+
+
+def test_contados_es_vacio_si_nadie_conto(con, escenario):
+    resultado = asignaciones.de_operario_en_proyecto(
+        con, escenario["proyecto_id"], escenario["juan"]["id"]
+    )
+
+    assert resultado["contados"] == []
+
+
+def test_contados_solo_mira_la_pasada_del_operario(con, escenario):
+    maria = operarios.crear(con, "Maria")
+    _contar(con, escenario, maria, "A", "u-viejo")
+    con.execute("UPDATE pasada SET estado = 'cerrada' WHERE id = ?", (escenario["pasada_id"],))
+    con.execute(
+        "INSERT INTO pasada (proyecto_id, numero, fecha_apertura) VALUES (?, 2, ?)",
+        (escenario["proyecto_id"], "2026-12-21T10:00:00Z"),
+    )
+    con.commit()
+
+    resultado = asignaciones.de_operario_en_proyecto(
+        con, escenario["proyecto_id"], escenario["juan"]["id"]
+    )
+
+    assert resultado["contados"] == []

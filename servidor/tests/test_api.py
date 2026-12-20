@@ -936,7 +936,7 @@ def test_mis_ubicaciones_no_trae_nada_mas(cliente, proyecto):
 
     assert set(cuerpo) == {
         "pasada_id", "pasada_numero", "pasada_etiqueta", "es_parcial",
-        "articulos_permitidos", "ubicaciones",
+        "articulos_permitidos", "ubicaciones", "contados",
     }
 
 
