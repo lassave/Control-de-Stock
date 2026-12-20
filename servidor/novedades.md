@@ -7,7 +7,7 @@
   después de correr "Publicar app.bat".
 -->
 
-## 2026-12-19 · Excel y líneas por ubicación
+## 2026-12-19 · Excel y líneas por ubicación · build 335
 
 - El maestro se puede importar directo desde Excel (.xlsx), sin pasar por CSV.
 - Nueva opción «Una línea distinta por…»: la misma pieza en distintas ubicaciones o condiciones queda como líneas separadas que comparten código de barras; las filas totalmente iguales se suman.
