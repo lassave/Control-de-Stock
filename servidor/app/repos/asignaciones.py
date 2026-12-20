@@ -188,7 +188,7 @@ def grupos_con_ubicaciones(con, proyecto_id):
 
 def operarios_con_ubicaciones(con):
     """Los operarios activos, cada uno con lo que tiene asignado en **su**
-    pasada activa.
+    pasada activa y cuándo fue su último conteo.
 
     No es la misma pasada para todos: con un recuento abierto, quien está
     asignado ahí ve las ubicaciones del recuento, y quien no, las de la
@@ -202,6 +202,7 @@ def operarios_con_ubicaciones(con):
     if proyecto is None:
         for operario in lista:
             operario["ubicaciones_asignadas"] = []
+            operario["ultima_actividad"] = None
         return lista
 
     for operario in lista:
@@ -210,4 +211,21 @@ def operarios_con_ubicaciones(con):
             operario["ubicaciones_asignadas"] = de_operario(con, pasada["id"], operario["id"])
         except ValueError:
             operario["ubicaciones_asignadas"] = []
+        operario["ultima_actividad"] = _ultima_actividad(con, proyecto["id"], operario["id"])
     return lista
+
+
+def _ultima_actividad(con, proyecto_id, operario_id):
+    """Cuándo mandó su último conteo este operario en el proyecto abierto, o
+    None si todavía no contó nada.
+
+    Es lo más parecido a "está conectado" que tiene sentido acá: los
+    celulares trabajan offline y sincronizan cuando pueden, así que no hay
+    ninguna conexión que esté realmente abierta para mostrar.
+    """
+    fila = con.execute(
+        "SELECT MAX(timestamp_servidor) AS ultima FROM conteo "
+        "WHERE proyecto_id = ? AND operario_id = ?",
+        (proyecto_id, operario_id),
+    ).fetchone()
+    return fila["ultima"]

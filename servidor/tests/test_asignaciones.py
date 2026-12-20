@@ -99,6 +99,7 @@ def test_operarios_con_ubicaciones_sin_proyecto_abierta(con):
     lista = asignaciones.operarios_con_ubicaciones(con)
 
     assert lista[0]["ubicaciones_asignadas"] == []
+    assert lista[0]["ultima_actividad"] is None
 
 
 def test_operarios_con_ubicaciones_de_la_pasada_abierta(con, escenario):
@@ -110,6 +111,31 @@ def test_operarios_con_ubicaciones_de_la_pasada_abierta(con, escenario):
     juan = next(o for o in lista if o["id"] == escenario["juan"]["id"])
 
     assert juan["ubicaciones_asignadas"] == ["Deposito A"]
+
+
+def test_operarios_con_ubicaciones_sin_contar_nada_no_tiene_actividad(con, escenario):
+    """El operario existe y tiene proyecto, pero todavía no mandó ningún conteo."""
+    lista = asignaciones.operarios_con_ubicaciones(con)
+    juan = next(o for o in lista if o["id"] == escenario["juan"]["id"])
+
+    assert juan["ultima_actividad"] is None
+
+
+def test_operarios_con_ubicaciones_trae_la_ultima_actividad(con, escenario, monkeypatch):
+    """Para el punto de actividad del Tablero de Operarios: cuándo mandó su
+    último conteo, sin mantener ninguna conexión abierta —los celulares
+    trabajan offline y sincronizan cuando pueden—."""
+    from app import reloj
+
+    monkeypatch.setattr(reloj, "ahora", lambda: "2026-12-20T10:00:00Z")
+    _contar(con, escenario, escenario["juan"], "A", "u-1")
+    monkeypatch.setattr(reloj, "ahora", lambda: "2026-12-20T10:05:00Z")
+    _contar(con, escenario, escenario["juan"], "B", "u-2")
+
+    lista = asignaciones.operarios_con_ubicaciones(con)
+    juan = next(o for o in lista if o["id"] == escenario["juan"]["id"])
+
+    assert juan["ultima_actividad"] == "2026-12-20T10:05:00Z"
 
 
 def test_operarios_con_ubicaciones_sin_pasada_abierta_no_rompe(con, escenario):
