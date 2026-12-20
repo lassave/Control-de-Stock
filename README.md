@@ -129,6 +129,25 @@ no está en el maestro (el celular avisa que no corresponde y hay que cargarlo
 desde el panel) y la anulación de un conteo (las correcciones se hacen desde
 el panel).
 
+## Servidor en internet (con dominio)
+
+Para que los celulares cuenten con datos móviles, sin wifi, el servidor puede
+estar en internet detrás de un proxy (Caddy, nginx) que pone el HTTPS con el
+certificado del dominio. Se indica con la variable de entorno
+`CONTROL_DE_STOCK_URL_PUBLICA`, por ejemplo `https://krypto.blackit.com.ar`
+(siempre `https://`: por internet un token en claro no es aceptable).
+
+Con la variable puesta:
+
+- Los QR de vinculación y de instalación y la dirección del iPhone usan el
+  dominio, en vez de la IP de la red local.
+- `iniciar.py` escucha solo en `127.0.0.1:8000` y no abre el HTTPS propio del
+  puerto 8443: lo atiende el proxy.
+- Los iPhone no necesitan instalar certificado: el del dominio ya es de confianza.
+- La app Android no cambia: habla HTTPS con la dirección del QR.
+
+Sin la variable, todo sigue como en el depósito (IP local, HTTP 8000 y HTTPS 8443).
+
 ## La base de datos
 
 Todo vive en `servidor/inventario.db`. Copiar ese archivo respalda el

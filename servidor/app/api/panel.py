@@ -6,7 +6,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 
-from app import red, reloj
+from app import direccion, reloj
 from app.api.auth import requerir_superusuario, verificar_sesion
 from app.repos import asignaciones, cuentas_panel, operarios, pasada_item, proyectos
 from app.servicios import exportacion, importacion, novedades, reparto, tablero, vinculacion
@@ -384,7 +384,7 @@ def qr_de_operario(operario_id: int, request: Request):
             status_code=404, detail=f"No existe el operario {operario_id}"
         )
 
-    url = vinculacion.armar_url(red.ip_local(), request.url.port or 8000)
+    url = direccion.para_celulares(request.url.port or 8000)
     texto = vinculacion.contenido(url, operario["token_dispositivo"])
 
     return Response(content=vinculacion.svg(texto), media_type="image/svg+xml")
@@ -456,8 +456,7 @@ def exportar(
 
 
 def _url_de_instalacion(request):
-    base = vinculacion.armar_url(red.ip_local(), request.url.port or 8000)
-    return f"{base}/app.apk"
+    return f"{direccion.para_celulares(request.url.port or 8000)}/app.apk"
 
 
 def _version_publicada():
@@ -535,7 +534,7 @@ def ver_novedades():
 @router.get("/iphone")
 def direccion_del_iphone():
     """Dónde abre el iPhone la web del celular (HTTPS, puerto propio)."""
-    return {"url": f"https://{red.ip_local()}:{red.PUERTO_HTTPS}/m/"}
+    return {"url": direccion.para_iphone()}
 
 
 @router.get("/instalacion/qr")
