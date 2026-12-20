@@ -488,3 +488,13 @@ def test_las_columnas_opcionales_del_tablero_se_pueden_esconder():
     assert "data-col" in (RUTA_PANEL / "estilos.css").read_text(encoding="utf-8") or "[hidden]" in (
         RUTA_PANEL / "estilos.css"
     ).read_text(encoding="utf-8")
+
+
+def test_el_tablero_muestra_quien_conto_al_lado_de_a_quien_le_toca():
+    html = (RUTA_PANEL / "index.html").read_text(encoding="utf-8")
+    js = (RUTA_PANEL / "app.js").read_text(encoding="utf-8")
+
+    assert html.index("Asignado a") < html.index("Contado por") < html.index("<th>Un.</th>")
+    assert "fila.contado_por" in js
+    # Los nombres son datos como cualquier otro: se escapan.
+    assert "esc(n)" in js[js.index("fila.contado_por"):js.index("fila.contado_por") + 200]

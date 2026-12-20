@@ -143,6 +143,19 @@ def _consulta_base():
                     ORDER BY id
                 )
             ) AS codigos_de_barra,
+            (
+                -- Quién tiene conteos vigentes de este artículo en la pasada que
+                -- manda. Una subconsulta aparte, por el mismo motivo que arriba:
+                -- GROUP_CONCAT no ordena ni deduplica.
+                SELECT GROUP_CONCAT(nombre, ', ')
+                FROM (
+                    SELECT DISTINCT o.nombre AS nombre
+                    FROM vigentes v4
+                    JOIN operario o ON o.id = v4.operario_id
+                    WHERE v4.articulo_id = a.id AND v4.pasada_numero = u.numero
+                    ORDER BY o.nombre
+                )
+            ) AS contado_por,
             SUM(v.cantidad) AS total,
             COUNT(v.uuid) AS cantidad_conteos,
             MAX(v.fuera_asignacion) AS fuera_asignacion,
@@ -210,6 +223,8 @@ def _armar_fila(fila, proyecto, asignados):
         # el caso que conviene resaltar: es lo que corre riesgo de no
         # contarse.
         "asignado_a": asignados.get(fila["id"], []),
+        # Quién contó, no a quién le tocaba: pueden no coincidir.
+        "contado_por": fila["contado_por"].split(", ") if fila["contado_por"] else [],
         "fecha": fila["fecha"],
         "observaciones": fila["observaciones"],
         "origen": fila["origen"],

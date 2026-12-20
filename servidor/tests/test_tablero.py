@@ -508,3 +508,43 @@ def test_el_codigo_de_barras_figura_si_el_excel_lo_trajo(con):
     )
 
     assert "codigos_de_barra" in tablero.columnas_con_datos(con, proyecto_id)
+
+
+# --- quién contó -----------------------------------------------------------------
+
+def test_sin_contar_nadie_lo_conto(con, escenario):
+    assert tablero.filas(con, escenario["proyecto_id"])[0]["contado_por"] == []
+
+
+def test_el_tablero_dice_quien_conto(con, escenario):
+    contar(con, escenario, "A", 5000, "u-1")
+
+    assert tablero.filas(con, escenario["proyecto_id"])[0]["contado_por"] == ["Juan"]
+
+
+def test_si_contaron_dos_figuran_los_dos_sin_repetir(con, escenario):
+    maria = operarios.crear(con, "Maria")
+    contar(con, escenario, "A", 5000, "u-1")
+    contar(con, escenario, "A", 1000, "u-2")
+    conteos.registrar(con, escenario["proyecto_id"], maria["id"], {
+        "uuid": "u-3", "codigo": "A", "cantidad": 2000,
+        "timestamp_dispositivo": "2026-08-10T10:00:00Z",
+    })
+
+    assert tablero.filas(con, escenario["proyecto_id"])[0]["contado_por"] == ["Juan", "Maria"]
+
+
+def test_quien_conto_algo_anulado_no_figura(con, escenario):
+    maria = operarios.crear(con, "Maria")
+    contar(con, escenario, "A", 5000, "u-1")
+    # Maria corrige: anula lo de Juan y carga lo suyo.
+    conteos.registrar(con, escenario["proyecto_id"], maria["id"], {
+        "uuid": "u-2", "codigo": "A", "cantidad": 0, "anula_uuid": "u-1",
+        "timestamp_dispositivo": "2026-08-10T10:00:00Z",
+    })
+    conteos.registrar(con, escenario["proyecto_id"], maria["id"], {
+        "uuid": "u-3", "codigo": "A", "cantidad": 7000,
+        "timestamp_dispositivo": "2026-08-10T10:00:00Z",
+    })
+
+    assert tablero.filas(con, escenario["proyecto_id"])[0]["contado_por"] == ["Maria"]

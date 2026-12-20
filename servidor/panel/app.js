@@ -105,6 +105,8 @@ function dibujarFila(fila) {
     ? fila.asignado_a.map((n) => esc(n)).join(", ")
     : `<span class="marca" title="Ninguna persona tiene esta ubicación ` +
       `asignada.">⚑ sin asignar</span>`;
+  // Quién contó, que puede ser otro distinto de a quien le tocaba.
+  const contadoPor = fila.contado_por.map((n) => esc(n)).join(", ");
   const fueraDeSector = fila.fuera_asignacion
     ? `<span class="marca" title="Alguno de los conteos de este artículo se ` +
       `hizo fuera de la ubicación asignada al operario. El detalle exportado ` +
@@ -133,6 +135,7 @@ function dibujarFila(fila) {
       <td data-col="ubicacion">${esc(fila.ubicacion)}</td>
       <td>${esc(fila.ubicacion_real)}</td>
       <td>${asignadoA}</td>
+      <td>${contadoPor}</td>
       <td>${esc(fila.unidad)}</td>
       <td class="num">${esc(milesimasATexto(fila.stock_sistema))}</td>
       <td class="num">${esc(milesimasATexto(fila.ultimo_conteo))}</td>
