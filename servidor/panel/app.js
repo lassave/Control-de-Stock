@@ -769,6 +769,35 @@ async function confirmarImportacion() {
 
 // --- Operarios -------------------------------------------------------------
 
+const MINUTOS_ACTIVO = 15;
+
+/** Minutos transcurridos desde un timestamp ISO 8601 UTC hasta ahora. */
+function minutosDesde(timestampIso) {
+  return Math.max(0, Math.round((Date.now() - new Date(timestampIso).getTime()) / 60000));
+}
+
+/** "hace 2 min" / "hace 3 h", para el punto de actividad de un operario. */
+function textoDeActividad(minutos) {
+  if (minutos < 1) return "hace instantes";
+  if (minutos < 60) return `hace ${minutos} min`;
+  return `hace ${Math.round(minutos / 60)} h`;
+}
+
+/** El punto de actividad de un operario —cuándo mandó su último conteo—, o
+ * nada si todavía no contó nada. No hay "conectado" de verdad: los celulares
+ * trabajan offline y sincronizan cuando pueden, así que no hay ninguna
+ * conexión abierta que mostrar. Verde hasta los MINUTOS_ACTIVO, rojo después:
+ * pasado ese tiempo probablemente dejó de contar o se quedó sin señal. */
+function dibujarActividad(ultimaActividad) {
+  if (!ultimaActividad) return "";
+  const minutos = minutosDesde(ultimaActividad);
+  const clase = minutos <= MINUTOS_ACTIVO ? "activo" : "inactivo";
+  return `
+    <span class="actividad" title="Último conteo: ${ultimaActividad}">
+      <span class="punto-actividad ${clase}"></span> ${textoDeActividad(minutos)}
+    </span>`;
+}
+
 function dibujarOperario(operario, hayProyecto) {
   // Sin proyecto abierto no hay pasada a la cual asignar nada: el enlace no
   // aparece.
@@ -789,6 +818,7 @@ function dibujarOperario(operario, hayProyecto) {
     <li class="operario">
       <div>
         <strong>${esc(operario.nombre)}</strong>
+        ${dibujarActividad(esc(operario.ultima_actividad))}
         <div class="token">
           <input readonly value="${esc(operario.token_dispositivo)}"
                  aria-label="Token de ${esc(operario.nombre)}">

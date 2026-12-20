@@ -393,6 +393,24 @@ tbody tr:hover { background: var(--acento-tenue); }
   margin: 0.1rem 0.25rem 0.1rem 0;
 }
 
+.actividad {
+  display: block;
+  color: var(--tenue);
+  font-size: 0.8rem;
+  margin: 0.15rem 0;
+}
+
+.punto-actividad {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  margin-right: 0.3rem;
+}
+
+.punto-actividad.activo { background: var(--verde); }
+.punto-actividad.inactivo { background: var(--rojo); }
+
 .ayuda { color: var(--tenue); max-width: 60ch; }
 .mapeo { margin-top: 1rem; }
 .error { color: var(--rojo); }

@@ -319,6 +319,46 @@ def test_el_boton_de_sectores_no_comparte_renglon_con_el_token():
     assert ".fila-sectores" in css
 
 
+def _funcion_dibujar_actividad():
+    js = (RUTA_PANEL / "app.js").read_text(encoding="utf-8")
+    inicio = js.index("function dibujarActividad(")
+    return js[inicio:js.index("\n}\n", inicio)]
+
+
+def test_el_operario_muestra_hace_cuanto_fue_su_ultima_actividad():
+    # Los celulares trabajan offline: no hay "conectado", pero sí "hace cuánto
+    # contó por última vez", que es lo que de verdad le sirve a quien supervisa.
+    js = (RUTA_PANEL / "app.js").read_text(encoding="utf-8")
+
+    assert "dibujarActividad(esc(operario.ultima_actividad))" in js
+    assert "punto-actividad" in js
+
+
+def test_sin_actividad_todavia_no_se_muestra_ningun_punto():
+    funcion = _funcion_dibujar_actividad()
+
+    assert "if (!ultimaActividad) return" in funcion
+
+
+def test_el_punto_de_actividad_es_verde_hasta_los_15_minutos_y_despues_rojo():
+    js = (RUTA_PANEL / "app.js").read_text(encoding="utf-8")
+    funcion = _funcion_dibujar_actividad()
+
+    assert "const MINUTOS_ACTIVO = 15;" in js
+    assert "minutos <= MINUTOS_ACTIVO" in funcion
+    assert '"activo"' in funcion
+    assert '"inactivo"' in funcion
+
+
+def test_el_punto_de_actividad_tiene_sus_colores_en_el_css():
+    css = (RUTA_PANEL / "estilos.css").read_text(encoding="utf-8")
+
+    assert ".punto-actividad.activo" in css
+    assert ".punto-actividad.inactivo" in css
+    assert "var(--verde)" in css.split(".punto-actividad.activo")[1][:100]
+    assert "var(--rojo)" in css.split(".punto-actividad.inactivo")[1][:100]
+
+
 def test_la_tarjeta_de_operario_tiene_flecha_para_desplegar():
     js = (RUTA_PANEL / "app.js").read_text(encoding="utf-8")
     css = (RUTA_PANEL / "estilos.css").read_text(encoding="utf-8")
