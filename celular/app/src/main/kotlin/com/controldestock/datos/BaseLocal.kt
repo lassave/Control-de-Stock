@@ -28,8 +28,9 @@ class ConversorDeEstado {
         ConteoEntidad::class,
         AsignacionEntidad::class,
         PasadaItemEntidad::class,
+        ContadoAjenoEntidad::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 @TypeConverters(ConversorDeEstado::class)
@@ -40,6 +41,7 @@ abstract class BaseLocal : RoomDatabase() {
     abstract fun conteoDao(): ConteoDao
     abstract fun asignacionDao(): AsignacionDao
     abstract fun pasadaItemDao(): PasadaItemDao
+    abstract fun contadoAjenoDao(): ContadoAjenoDao
 
     /**
      * Vincula el celular, limpiando lo del inventario anterior si cambió.
@@ -74,6 +76,7 @@ abstract class BaseLocal : RoomDatabase() {
         }
         if (cambioProyecto || cambioOperario) {
             asignacionDao().borrar()
+            contadoAjenoDao().borrar()
         }
         vinculacionDao().guardar(vinculacion)
     }
@@ -213,6 +216,20 @@ abstract class BaseLocal : RoomDatabase() {
             }
         }
 
+        /**
+         * Agrega `contado_ajeno`: lo que ya contaron los demás en la pasada, para
+         * avisar «ya fue contado» y corregir. Tabla nueva, no toca ninguna otra.
+         */
+        val MIGRACION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `contado_ajeno` (`uuid` TEXT NOT NULL, " +
+                        "`articuloId` INTEGER NOT NULL, `operarioId` INTEGER NOT NULL, " +
+                        "`operario` TEXT NOT NULL, PRIMARY KEY(`uuid`))"
+                )
+            }
+        }
+
         fun de(contexto: Context): BaseLocal = instancia ?: synchronized(this) {
             instancia ?: Room.databaseBuilder(
                 contexto.applicationContext,
@@ -220,7 +237,7 @@ abstract class BaseLocal : RoomDatabase() {
                 "control-de-stock.db",
             )
                 .addMigrations(
-                    MIGRACION_1_2, MIGRACION_2_3, MIGRACION_3_4, MIGRACION_4_5, MIGRACION_5_6,
+                    MIGRACION_1_2, MIGRACION_2_3, MIGRACION_3_4, MIGRACION_4_5, MIGRACION_5_6, MIGRACION_6_7,
                 )
                 .build().also { instancia = it }
         }

@@ -42,6 +42,8 @@ import com.controldestock.nucleo.UbicacionAsignada
 import com.controldestock.red.ClienteServidor
 import com.controldestock.red.ErrorDeServidor
 import com.controldestock.ui.Atras
+import com.controldestock.ui.Cartel
+import com.controldestock.ui.CartelDeConteo
 import com.controldestock.ui.AvisoSonoro
 import com.controldestock.ui.DialogoBuscarProducto
 import com.controldestock.ui.DialogoCodigoAMano
@@ -149,6 +151,10 @@ private fun App(base: BaseLocal, oscuro: Boolean, version: String, alCambiarTema
     var actualizandoLista by remember { mutableStateOf(false) }
     var avisoDeActualizacion by remember { mutableStateOf<String?>(null) }
     var previos by remember { mutableStateOf<List<ConteoLocal>>(emptyList()) }
+    // Lo que frena antes de abrir la ficha (no es su sector / ya contado) y, si el
+    // operario eligió corregir, los conteos que su carga va a anular.
+    var cartel by remember { mutableStateOf<Cartel?>(null) }
+    var corrigiendo by remember { mutableStateOf<List<String>>(emptyList()) }
     val vinculacion = remember { mutableStateOf<VinculacionEntidad?>(null) }
     // Bandera común y no estado de Compose: no tiene nada que redibujar, y
     // tiene que valer en el instante en que se toma, no en el próximo cuadro.
@@ -271,7 +277,7 @@ private fun App(base: BaseLocal, oscuro: Boolean, version: String, alCambiarTema
         // que tapar en pantalla: mira las tres causas —hallazgo, altaDe e
         // ingresandoAMano—, así una lectura en vuelo no se cuela mientras
         // el operario tiene el diálogo de código a mano abierto.
-        val laToma = !fichaAbierta(hallazgo, altaDe, ingresandoAMano) &&
+        val laToma = !fichaAbierta(hallazgo, altaDe, ingresandoAMano, conCartel = cartel != null) &&
             leyendo.compareAndSet(false, true)
 
         if (laToma) {
@@ -284,13 +290,16 @@ private fun App(base: BaseLocal, oscuro: Boolean, version: String, alCambiarTema
                     val h = contador.buscar(codigo)
                     val previosDelArticulo = (h as? Hallazgo.Encontrado)
                         ?.let { contador.conteosDe(it.articulo) }
+                    // También antes de revalidar: no puede quedar ninguna
+                    // suspensión entre el control y la escritura del estado.
+                    val veredicto = (h as? Hallazgo.Encontrado)?.let { contador.verificar(it.articulo) }
 
                     // Lo que valía al leer puede no valer más: si mientras
                     // tanto se abrió una ficha, el alta o el diálogo de
                     // código a mano, esta lectura llegó tarde y se
                     // descarta —si no, se aplica encima de lo que el
                     // operario ya eligió, que es lo único que él vio.
-                    if (fichaAbierta(hallazgo, altaDe, ingresandoAMano)) return@launch
+                    if (fichaAbierta(hallazgo, altaDe, ingresandoAMano, conCartel = cartel != null)) return@launch
 
                     // El mismo desconocido, o el mismo fuera de pasada,
                     // cuadro tras cuadro, no se vuelve a anunciar: la franja
@@ -304,8 +313,15 @@ private fun App(base: BaseLocal, oscuro: Boolean, version: String, alCambiarTema
                             codigoDesconocido = null
                             avisoFueraDePasada = null
                             codigoFueraDePasada = null
-                            previos = previosDelArticulo.orEmpty()
-                            hallazgo = h
+                            when (veredicto) {
+                                is Veredicto.Bloqueado -> cartel = Cartel.Bloqueado(veredicto.motivo)
+                                is Veredicto.PideCorregir -> cartel = Cartel.PideCorregir(veredicto.previo, h)
+                                else -> {
+                                    previos = previosDelArticulo.orEmpty()
+                                    corrigiendo = emptyList()
+                                    hallazgo = h
+                                }
+                            }
                         }
                         is Hallazgo.Varios -> {
                             avisos.leido()
@@ -340,12 +356,24 @@ private fun App(base: BaseLocal, oscuro: Boolean, version: String, alCambiarTema
         }
     }
 
+    /** Abre la ficha, o el cartel que corresponde si no se puede contar o ya está contado. */
+    suspend fun abrirFicha(h: Hallazgo.Encontrado) {
+        when (val veredicto = contador.verificar(h.articulo)) {
+            Veredicto.Libre -> {
+                previos = contador.conteosDe(h.articulo)
+                corrigiendo = emptyList()
+                hallazgo = h
+            }
+            is Veredicto.Bloqueado -> { avisos.desconocido(); cartel = Cartel.Bloqueado(veredicto.motivo) }
+            is Veredicto.PideCorregir -> { avisos.desconocido(); cartel = Cartel.PideCorregir(veredicto.previo, h) }
+        }
+    }
+
     /** Igual que `leerCodigo`, pero para un artículo ya elegido de la lista o de una búsqueda. */
     val contarPorId: (Int) -> Unit = { articuloId ->
         alcance.launch {
             val h = contador.buscarPorId(articuloId) ?: return@launch
-            previos = contador.conteosDe(h.articulo)
-            hallazgo = h
+            abrirFicha(h)
         }
     }
 
@@ -465,7 +493,7 @@ private fun App(base: BaseLocal, oscuro: Boolean, version: String, alCambiarTema
             // ficha, pero el contenido que le pasamos (más abajo) no
             // dibuja nada para ese caso, así que queda en 0dp de alto —no
             // se ve nada raro en pantalla.
-            val hayAlgoAbierto = fichaAbierta(hallazgo, altaDe, ingresandoAMano, buscando)
+            val hayAlgoAbierto = fichaAbierta(hallazgo, altaDe, ingresandoAMano, buscando, conCartel = cartel != null)
 
             // Se registra solo acá: en la lista, atrás sale de la app, que es
             // lo que el operario espera. Volver a la lista con una ficha a
@@ -529,10 +557,8 @@ private fun App(base: BaseLocal, oscuro: Boolean, version: String, alCambiarTema
                     DialogoElegirLinea(
                         hallazgo = varios,
                         alElegir = { elegida ->
-                            alcance.launch {
-                                previos = contador.conteosDe(elegida.articulo)
-                                hallazgo = elegida
-                            }
+                            hallazgo = null
+                            alcance.launch { abrirFicha(elegida) }
                         },
                         alCancelar = { hallazgo = null },
                     )
@@ -551,8 +577,9 @@ private fun App(base: BaseLocal, oscuro: Boolean, version: String, alCambiarTema
                                 try {
                                     contador.registrar(
                                         encontrado.articulo, milesimas, ubicacionReal,
-                                        observaciones,
+                                        observaciones, corrigiendo = corrigiendo,
                                     )
+                                    corrigiendo = emptyList()
                                     avisos.cargado()
                                     hallazgo = null
                                     pendientes = base.conteoDao().cantidadPendientes()
@@ -691,10 +718,7 @@ private fun App(base: BaseLocal, oscuro: Boolean, version: String, alCambiarTema
                     alElegir = { h ->
                         buscando = false
                         previos = emptyList()
-                        alcance.launch {
-                            previos = contador.conteosDe(h.articulo)
-                            hallazgo = h
-                        }
+                        alcance.launch { abrirFicha(h) }
                     },
                     alIngresarAMano = {
                         buscando = false
@@ -704,6 +728,21 @@ private fun App(base: BaseLocal, oscuro: Boolean, version: String, alCambiarTema
                 )
             }
         }
+    }
+
+    cartel?.let { actual ->
+        CartelDeConteo(
+            cartel = actual,
+            alCorregir = { pide ->
+                cartel = null
+                alcance.launch {
+                    previos = contador.conteosDe(pide.hallazgo.articulo)
+                    corrigiendo = pide.previo.uuids
+                    hallazgo = pide.hallazgo
+                }
+            },
+            alCerrar = { cartel = null },
+        )
     }
 
     if (identificando) {

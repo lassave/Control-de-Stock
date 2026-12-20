@@ -9,7 +9,13 @@ import com.controldestock.datos.UnidadEntidad
 import com.controldestock.datos.textoDeBusqueda
 import com.controldestock.nucleo.ConteoLocal
 import com.controldestock.nucleo.EstadoSync
+import com.controldestock.nucleo.ConteoParaLista
+import com.controldestock.nucleo.ContadoEnPasada
 import com.controldestock.nucleo.EventoConteo
+import com.controldestock.nucleo.OperarioActual
+import com.controldestock.nucleo.ReglasDeSector
+import com.controldestock.nucleo.Sector
+import com.controldestock.nucleo.YaContado
 import com.controldestock.nucleo.Reloj
 
 sealed class Hallazgo {
@@ -34,6 +40,18 @@ sealed class Hallazgo {
      * artículo ya existe, solo no toca en esta pasada.
      */
     data class FueraDePasada(val codigo: String, val descripcion: String) : Hallazgo()
+}
+
+/** Qué hay que hacer antes de abrir la ficha de un artículo. */
+sealed class Veredicto {
+    /** Se puede contar. */
+    object Libre : Veredicto()
+
+    /** No se puede contar: sin sectores asignados, o el artículo es de otra ubicación. */
+    data class Bloqueado(val motivo: Sector) : Veredicto()
+
+    /** Ya está contado. El operario decide si corregir (anular lo anterior) o dejarlo. */
+    data class PideCorregir(val previo: YaContado) : Veredicto()
 }
 
 /**
@@ -109,17 +127,51 @@ class Contador(
 
     suspend fun ubicaciones(): List<String> = base.maestroDao().ubicaciones()
 
+    /**
+     * Si este artículo se puede contar y si ya está contado. Todo contra la base
+     * local, sin red: el aviso es tan fresco como el último refresco.
+     */
+    suspend fun verificar(articulo: ArticuloEntidad): Veredicto {
+        val sector = ReglasDeSector.puedeContar(articulo.ubicacion, base.asignacionDao().todas())
+        if (sector != Sector.Ok) return Veredicto.Bloqueado(sector)
+
+        val vinculacion = base.vinculacionDao().actual() ?: return Veredicto.Libre
+        val previo = ReglasDeSector.yaContado(
+            articuloId = articulo.id,
+            contadosServidor = base.contadoAjenoDao().todos().map {
+                ContadoEnPasada(it.articuloId, it.uuid, it.operarioId, it.operario)
+            },
+            conteosLocales = base.conteoDao().todos().map {
+                ConteoParaLista(it.articuloId, it.uuid, it.cantidad, it.anulaUuid, it.estadoSync, it.pasadaId)
+            },
+            operario = OperarioActual(vinculacion.operarioId, vinculacion.operarioNombre),
+            pasadaId = vinculacion.pasadaId,
+        )
+        return if (previo == null) Veredicto.Libre else Veredicto.PideCorregir(previo)
+    }
+
+    /**
+     * Guarda el conteo. Con `corrigiendo`, primero anula esos conteos (quedan
+     * registrados) y después carga el nuevo como el vigente.
+     */
     suspend fun registrar(
         articulo: ArticuloEntidad,
         milesimas: Int,
         ubicacionReal: String?,
         observaciones: String?,
+        corrigiendo: List<String> = emptyList(),
     ) {
         // El conteo viaja con el código de barras y no con el SKU: el
         // servidor resuelve solo por código, y un artículo con código propio
         // no tiene una fila donde el código sea su SKU.
         val codigo = base.maestroDao().codigoDe(articulo.id) ?: articulo.sku
         val vinculacion = base.vinculacionDao().actual()
+
+        for (anulacion in ReglasDeSector.eventosDeCorreccion(corrigiendo, codigo, articulo.id.takeIf { it > 0 } ?: 0, reloj)) {
+            base.conteoDao().guardar(
+                ConteoEntidad.de(anulacion, articulo.id, articulo.proyectoId, vinculacion?.pasadaId ?: 0),
+            )
+        }
 
         val evento = EventoConteo.nuevo(
             codigo = codigo,

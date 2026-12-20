@@ -2,6 +2,8 @@ package com.controldestock
 
 import com.controldestock.datos.BaseLocal
 import com.controldestock.nucleo.ArticuloParaLista
+import com.controldestock.datos.ContadoAjenoEntidad
+import com.controldestock.nucleo.AvanceTotal
 import com.controldestock.nucleo.ConteoParaLista
 import com.controldestock.nucleo.ListaAsignada
 import com.controldestock.nucleo.RespuestaMisUbicaciones
@@ -48,8 +50,12 @@ class ListaDeTrabajo(private val base: BaseLocal) {
             pasadaActivaId = vinculacion?.pasadaId ?: 0,
             esParcial = vinculacion?.esParcial ?: false,
             articulosPermitidos = permitidos,
+            articulosContadosPorOtros = base.contadoAjenoDao().todos().map { it.articuloId }.toSet(),
         )
     }
+
+    /** Los números de arriba de la lista: SKU en total, contados y por contar. */
+    suspend fun resumen(): AvanceTotal = ListaAsignada.resumen(armar())
 
     /**
      * Guarda lo que reparte el servidor: las ubicaciones, los SKU permitidos
@@ -62,6 +68,9 @@ class ListaDeTrabajo(private val base: BaseLocal) {
     suspend fun guardar(respuesta: RespuestaMisUbicaciones) {
         base.asignacionDao().reemplazar(respuesta.ubicaciones)
         base.pasadaItemDao().reemplazar(respuesta.articulosPermitidos)
+        base.contadoAjenoDao().reemplazar(
+            respuesta.contados.map { ContadoAjenoEntidad(it.uuid, it.articuloId, it.operarioId, it.operario) },
+        )
 
         base.vinculacionDao().actual()?.let { actual ->
             base.vinculacionDao().guardar(

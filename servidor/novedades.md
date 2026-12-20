@@ -7,6 +7,15 @@
   después de correr "Publicar app.bat".
 -->
 
+## 2026-12-20 · Cada uno cuenta lo suyo · build 342
+
+- Solo se cuenta el sector asignado: un artículo de otra ubicación frena con el cartel «No es tu sector». Un operario sin sectores asignados no puede contar nada hasta que se le asignen.
+- Si un artículo ya fue contado, aparece el cartel «Ya fue contado por Juan» (y si también lo contó el mismo operario, lo dice). Se puede **Corregir**: anula el conteo anterior, que queda registrado, y deja el nuevo como valor vigente. Nada se suma ni se pisa sin querer.
+- El aviso es tan al día como la última sincronización: si dos celulares sin señal cuentan lo mismo a la vez, ninguno lo ve. El tablero lo marca con «contado N veces».
+- «Lo mío» muestra arriba, en números, cuántos SKU hay por contar, cuántos están contados y el total. Lo que contó otro cuenta como hecho (sin mostrar la cantidad: el conteo sigue siendo a ciegas).
+- Se puede asignar sectores por grupo (por ejemplo por rack) además de por ubicación.
+- Las apps de Android hay que actualizarlas; el iPhone toma el cambio solo al abrir.
+
 ## 2026-12-19 · Excel y líneas por ubicación · build 335
 
 - El maestro se puede importar directo desde Excel (.xlsx), sin pasar por CSV.

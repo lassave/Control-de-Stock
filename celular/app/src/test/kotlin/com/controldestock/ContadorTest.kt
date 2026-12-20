@@ -5,10 +5,13 @@ import androidx.test.core.app.ApplicationProvider
 import com.controldestock.datos.ArticuloEntidad
 import com.controldestock.datos.BaseLocal
 import com.controldestock.datos.CodigoEntidad
+import com.controldestock.datos.ContadoAjenoEntidad
 import com.controldestock.datos.UnidadEntidad
 import com.controldestock.datos.VinculacionEntidad
 import com.controldestock.datos.textoDeBusqueda
 import com.controldestock.nucleo.EstadoSync
+import com.controldestock.nucleo.Sector
+import com.controldestock.nucleo.YaContado
 import com.controldestock.nucleo.Reloj
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -455,5 +458,87 @@ class ContadorTest {
 
         assertTrue(alta.id < 0)
         assertEquals(null, base.conteoDao().todos().single().aEvento().articuloId)
+    }
+
+    // --- solo el sector asignado, y lo ya contado no se pisa ---
+
+    private suspend fun vincularComoPablo() {
+        base.vinculacionDao().guardar(
+            VinculacionEntidad(
+                url = "http://x", token = "t", operarioId = 7, operarioNombre = "Pablo",
+                proyectoId = 1, pasadaId = 1, pasadaNumero = 1, pasadaEtiqueta = "Conteo 1",
+            ),
+        )
+    }
+
+    private suspend fun fideos() = base.maestroDao().porId(1)!!
+
+    @Test
+    fun `sin sectores asignados no se puede contar`() = runTest {
+        vincularComoPablo()
+
+        assertEquals(Veredicto.Bloqueado(Sector.SinSectores), contador().verificar(fideos()))
+    }
+
+    @Test
+    fun `un articulo de otro sector queda bloqueado`() = runTest {
+        vincularComoPablo()
+        base.asignacionDao().reemplazar(listOf("P-2"))
+
+        assertEquals(Veredicto.Bloqueado(Sector.OtroSector("P-1")), contador().verificar(fideos()))
+    }
+
+    @Test
+    fun `un articulo del sector sin nada contado queda libre`() = runTest {
+        vincularComoPablo()
+        base.asignacionDao().reemplazar(listOf("P-1"))
+
+        assertEquals(Veredicto.Libre, contador().verificar(fideos()))
+    }
+
+    @Test
+    fun `un articulo contado por otro pide corregir y dice quien`() = runTest {
+        vincularComoPablo()
+        base.asignacionDao().reemplazar(listOf("P-1"))
+        base.contadoAjenoDao().reemplazar(listOf(ContadoAjenoEntidad("u-juan", 1, 3, "Juan")))
+
+        assertEquals(
+            Veredicto.PideCorregir(YaContado(listOf("Juan"), false, listOf("u-juan"))),
+            contador().verificar(fideos()),
+        )
+    }
+
+    @Test
+    fun `un articulo que ya conte yo pide corregir`() = runTest {
+        vincularComoPablo()
+        base.asignacionDao().reemplazar(listOf("P-1"))
+        contador().registrar(fideos(), 5000, null, null)
+
+        val veredicto = contador().verificar(fideos()) as Veredicto.PideCorregir
+
+        assertTrue(veredicto.previo.yo)
+        assertEquals(1, veredicto.previo.uuids.size)
+    }
+
+    @Test
+    fun `corregir anula lo anterior y deja lo nuevo como vigente`() = runTest {
+        vincularComoPablo()
+        base.asignacionDao().reemplazar(listOf("P-1"))
+        base.contadoAjenoDao().reemplazar(listOf(ContadoAjenoEntidad("u-juan", 1, 3, "Juan")))
+
+        contador().registrar(fideos(), 9000, null, null, corrigiendo = listOf("u-juan"))
+
+        val guardados = base.conteoDao().todos()
+        assertEquals(2, guardados.size)
+        val anulacion = guardados.single { it.anulaUuid != null }
+        assertEquals("u-juan", anulacion.anulaUuid)
+        assertEquals(0, anulacion.cantidad)
+        assertEquals(1, anulacion.articuloId)
+        assertEquals(9000, guardados.single { it.anulaUuid == null }.cantidad)
+        // Ya no figura como contado: el conteo de Juan quedó anulado.
+        assertEquals(
+            YaContado(emptyList(), true, listOf(guardados.single { it.anulaUuid == null }.uuid)),
+            (contador().verificar(fideos()) as Veredicto.PideCorregir).previo,
+        )
     }
 }

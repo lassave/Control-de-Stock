@@ -260,6 +260,26 @@ interface PasadaItemDao {
 }
 
 @Dao
+interface ContadoAjenoDao {
+
+    @Query("SELECT * FROM contado_ajeno ORDER BY rowid")
+    suspend fun todos(): List<ContadoAjenoEntidad>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertar(items: List<ContadoAjenoEntidad>)
+
+    @Query("DELETE FROM contado_ajeno")
+    suspend fun borrar()
+
+    /** Reemplaza el conjunto entero: lo último que dijo el servidor es lo que vale. */
+    @Transaction
+    suspend fun reemplazar(items: List<ContadoAjenoEntidad>) {
+        borrar()
+        insertar(items)
+    }
+}
+
+@Dao
 interface ConteoDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

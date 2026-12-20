@@ -192,3 +192,19 @@ data class AsignacionEntidad(
 data class PasadaItemEntidad(
     @PrimaryKey val articuloId: Int,
 )
+
+/**
+ * Lo que ya está contado en la pasada activa, por cualquier operario, tal como
+ * lo informó el servidor en el último refresco. Es lo que permite avisar «ya
+ * fue contado por Juan» sin red. Sin cantidades: el conteo es ciego.
+ *
+ * Se reemplaza entera en cada refresco, como `AsignacionEntidad`. La clave es el
+ * uuid del conteo porque un artículo puede tener más de uno vigente.
+ */
+@Entity(tableName = "contado_ajeno")
+data class ContadoAjenoEntidad(
+    @PrimaryKey val uuid: String,
+    val articuloId: Int,
+    val operarioId: Int,
+    val operario: String,
+)

@@ -31,7 +31,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.controldestock.nucleo.AvanceTotal
 import com.controldestock.nucleo.Cantidades
+import com.controldestock.nucleo.ListaAsignada
 import com.controldestock.nucleo.RenglonAsignado
 import com.controldestock.nucleo.UbicacionAsignada
 
@@ -117,13 +119,16 @@ fun PantallaMiLista(
             }
         }
 
+        if (ubicaciones.isNotEmpty()) ResumenDeAvance(ListaAsignada.resumen(ubicaciones))
+
         if (ubicaciones.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxWidth().weight(1f).padding(16.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    "Todavía no te asignaron ninguna ubicación",
+                    "Todavía no tenés sectores asignados, así que no podés contar. " +
+                        "Pedile a quien reparte que te asigne los tuyos.",
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodyLarge,
                 )
@@ -248,6 +253,20 @@ private fun TarjetaUbicacion(
     }
 }
 
+/** Lo que le queda al operario en todos sus sectores, en números. */
+@Composable
+private fun ResumenDeAvance(avance: AvanceTotal) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp)
+            .testTag("resumen-de-avance"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        TarjetaDeMetrica("POR CONTAR", avance.porContar, Ambar, modifier = Modifier.weight(1f))
+        TarjetaDeMetrica("CONTADOS", avance.contados, Verde, modifier = Modifier.weight(1f))
+        TarjetaDeMetrica("SKU EN TOTAL", avance.total, modifier = Modifier.weight(1f))
+    }
+}
+
 @Composable
 private fun FilaDeMetricas(ubicacion: UbicacionAsignada) {
     val sinContar = ubicacion.total - ubicacion.contados
@@ -356,8 +375,11 @@ private fun CantidadDelRenglon(renglon: RenglonAsignado) {
     // Un pendiente muestra el guion y la unidad, nunca un número: ni el que
     // cargó el operario —no cargó nada— ni ningún otro, porque insinuaría el
     // stock del sistema, que el celular tiene prohibido exponer.
-    val texto = if (renglon.fueContado) {
+    val texto = if (renglon.contado != null) {
         "${Cantidades.aTexto(renglon.contado!!)} ${renglon.unidad}"
+    } else if (renglon.porOtro) {
+        // Lo contó otro: se sabe que está hecho, nunca cuánto (conteo ciego).
+        "Contado por otro"
     } else {
         "- ${renglon.unidad}"
     }

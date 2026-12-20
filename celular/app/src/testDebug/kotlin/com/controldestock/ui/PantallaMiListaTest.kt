@@ -2,6 +2,7 @@ package com.controldestock.ui
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -105,7 +106,7 @@ class PantallaMiListaTest {
         var conto = false
         montar(alContar = { conto = true })
 
-        compose.onNodeWithText("Todavía no te asignaron ninguna ubicación").assertIsDisplayed()
+        compose.onNodeWithText("Todavía no tenés sectores asignados", substring = true).assertIsDisplayed()
         compose.onNodeWithText("+").assertIsEnabled()
         compose.onNodeWithText("+").performClick()
 
@@ -318,5 +319,27 @@ class PantallaMiListaTest {
 
         scrollHasta("PENDIENTE")
         compose.onAllNodesWithText("AGREGADO").assertCountEquals(0)
+    }
+
+    @Test
+    fun `arriba de la lista van los numeros por contar, contados y SKU en total`() {
+        montar(ubicaciones = listOf(
+            UbicacionAsignada("A", listOf(renglon(1, "S1", contado = 1000), renglon(2, "S2"))),
+            UbicacionAsignada("B", listOf(renglon(3, "S3"))),
+        ))
+
+        compose.onNodeWithTag("resumen-de-avance").assertIsDisplayed()
+        compose.onNodeWithText("POR CONTAR").assertIsDisplayed()
+        compose.onNodeWithText("SKU EN TOTAL").assertIsDisplayed()
+    }
+
+    @Test
+    fun `lo contado por otro figura hecho y no muestra cantidad`() {
+        montar(ubicaciones = listOf(
+            UbicacionAsignada("A", listOf(renglon(1, "S1").copy(porOtro = true))),
+        ))
+
+        compose.onNodeWithText("Contado por otro").assertIsDisplayed()
+        compose.onNodeWithText("CONTADO").assertIsDisplayed()
     }
 }

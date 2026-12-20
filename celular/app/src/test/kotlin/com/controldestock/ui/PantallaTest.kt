@@ -255,4 +255,33 @@ class PantallaTest {
             atrasCierra(varios, altaDe = null, ingresandoAMano = false),
         )
     }
+
+    @Test
+    fun `un cartel abierto pausa la camara`() {
+        assertTrue(fichaAbierta(hallazgo = null, altaDe = null, ingresandoAMano = false, conCartel = true))
+        assertFalse(fichaAbierta(hallazgo = null, altaDe = null, ingresandoAMano = false, conCartel = false))
+    }
+
+    @Test
+    fun `el texto de ya contado dice quien lo conto`() {
+        val texto = textoYaContado(com.controldestock.nucleo.YaContado(listOf("Juan"), false, listOf("u")))
+
+        assertTrue(texto.startsWith("Ya fue contado por Juan."))
+        assertFalse(texto.contains("vos"))
+    }
+
+    @Test
+    fun `si tambien lo conto el mismo operario lo dice`() {
+        val texto = textoYaContado(com.controldestock.nucleo.YaContado(listOf("Juan", "Maria"), true, listOf("u")))
+
+        assertTrue(texto.contains("Ya fue contado por Juan y Maria."))
+        assertTrue(texto.contains("Y también lo contaste vos."))
+    }
+
+    @Test
+    fun `si solo lo conto el mismo operario no menciona a nadie mas`() {
+        val texto = textoYaContado(com.controldestock.nucleo.YaContado(emptyList(), true, listOf("u")))
+
+        assertTrue(texto.startsWith("Ya lo contaste vos."))
+    }
 }

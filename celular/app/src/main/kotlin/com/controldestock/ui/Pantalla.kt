@@ -96,7 +96,10 @@ fun fichaAbierta(
     // no cambia ninguna de ellas — «false» es exactamente el comportamiento
     // que ya tenían.
     buscando: Boolean = false,
-): Boolean = hallazgo is Hallazgo.Encontrado || hallazgo is Hallazgo.Varios || altaDe != null || ingresandoAMano || buscando
+    // Un cartel de «no es tu sector» o «ya fue contado» también frena la cámara.
+    conCartel: Boolean = false,
+): Boolean = hallazgo is Hallazgo.Encontrado || hallazgo is Hallazgo.Varios || altaDe != null ||
+    ingresandoAMano || buscando || conCartel
 
 /** Qué cierra el botón atrás, estando en la pantalla de escaneo. */
 sealed class Atras {

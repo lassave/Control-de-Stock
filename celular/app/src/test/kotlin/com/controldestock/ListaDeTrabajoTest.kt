@@ -8,6 +8,7 @@ import com.controldestock.datos.CodigoEntidad
 import com.controldestock.datos.ConteoEntidad
 import com.controldestock.datos.VinculacionEntidad
 import com.controldestock.datos.textoDeBusqueda
+import com.controldestock.nucleo.ContadoRemoto
 import com.controldestock.nucleo.EventoConteo
 import com.controldestock.nucleo.Reloj
 import com.controldestock.nucleo.RespuestaMisUbicaciones
@@ -177,5 +178,38 @@ class ListaDeTrabajoTest {
         base.asignacionDao().reemplazar(listOf("P-1"))
 
         assertTrue(lista.armar().single().renglones.single().agregado)
+    }
+
+    @Test
+    fun `guarda lo contado por otros y lo marca hecho en la lista`() = runTest {
+        base.maestroDao().reemplazarMaestro(
+            articulos = listOf(articulo(1, "A", "P-1"), articulo(2, "B", "P-1")),
+            codigos = emptyList(), unidades = emptyList(),
+        )
+        lista.guardar(
+            RespuestaMisUbicaciones(
+                pasadaId = 1, pasadaNumero = 1, pasadaEtiqueta = "Conteo 1", esParcial = false,
+                articulosPermitidos = emptyList(), ubicaciones = listOf("P-1"),
+                contados = listOf(ContadoRemoto(2, "u-juan", 3, "Juan")),
+            ),
+        )
+
+        val renglones = lista.armar().single().renglones
+
+        assertTrue(!renglones[0].fueContado)
+        assertTrue(renglones[1].porOtro)
+        assertEquals(1, lista.resumen().contados)
+        assertEquals(1, lista.resumen().porContar)
+    }
+
+    @Test
+    fun `un refresco sin contados borra los anteriores`() = runTest {
+        base.contadoAjenoDao().reemplazar(listOf(com.controldestock.datos.ContadoAjenoEntidad("x", 1, 3, "Juan")))
+
+        lista.guardar(
+            RespuestaMisUbicaciones(1, 1, "Conteo 1", false, emptyList(), emptyList()),
+        )
+
+        assertTrue(base.contadoAjenoDao().todos().isEmpty())
     }
 }

@@ -123,6 +123,17 @@ data class RespuestaMisUbicaciones(
     @SerialName("es_parcial") val esParcial: Boolean,
     @SerialName("articulos_permitidos") val articulosPermitidos: List<Int>,
     val ubicaciones: List<String>,
+    // Lo que ya está contado en esta pasada, por cualquier operario. Un servidor
+    // viejo no lo manda: sin eso no hay aviso, pero todo lo demás anda.
+    val contados: List<ContadoRemoto> = emptyList(),
+)
+
+@Serializable
+data class ContadoRemoto(
+    @SerialName("articulo_id") val articuloId: Int,
+    val uuid: String,
+    @SerialName("operario_id") val operarioId: Int,
+    val operario: String,
 )
 
 @Serializable

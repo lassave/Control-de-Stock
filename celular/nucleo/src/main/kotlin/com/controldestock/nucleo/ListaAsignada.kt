@@ -49,9 +49,14 @@ data class RenglonAsignado(
     val articuloId: Int,
     // Nace de una alta rápida y no del maestro original.
     val agregado: Boolean = false,
+    // Lo contó otro operario: figura hecho, pero sin cantidad (el conteo es ciego).
+    val porOtro: Boolean = false,
 ) {
-    val fueContado: Boolean get() = contado != null
+    val fueContado: Boolean get() = contado != null || porOtro
 }
+
+/** Los números de arriba de la lista: SKU del operario, contados y por contar. */
+data class AvanceTotal(val total: Int, val contados: Int, val porContar: Int)
 
 data class UbicacionAsignada(val ubicacion: String, val renglones: List<RenglonAsignado>) {
     val contados: Int get() = renglones.count { it.fueContado }
@@ -97,6 +102,7 @@ object ListaAsignada {
         pasadaActivaId: Int = 0,
         esParcial: Boolean = false,
         articulosPermitidos: Set<Int> = emptySet(),
+        articulosContadosPorOtros: Set<Int> = emptySet(),
     ): List<UbicacionAsignada> {
         // Un tilde de otra pasada no cuenta como avance de esta: un Conteo 1
         // ya cargado no puede maquillar el progreso de un recuento que se
@@ -122,9 +128,19 @@ object ListaAsignada {
                         contado = contado[articulo.id],
                         articuloId = articulo.id,
                         agregado = articulo.origen == "alta_rapida",
+                        // «Hecho» es que ya está contado, lo haya contado yo u
+                        // otro: lo que le falta al operario es lo que nadie contó.
+                        porOtro = articulo.id !in contado && articulo.id in articulosContadosPorOtros,
                     )
                 }
             UbicacionAsignada(ubicacion, renglones)
         }
+    }
+
+    /** Cuántos SKU tiene el operario en sus sectores, cuántos están contados y cuántos faltan. */
+    fun resumen(lista: List<UbicacionAsignada>): AvanceTotal {
+        val total = lista.sumOf { it.total }
+        val contados = lista.sumOf { it.contados }
+        return AvanceTotal(total, contados, total - contados)
     }
 }
