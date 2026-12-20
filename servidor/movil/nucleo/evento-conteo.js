@@ -16,6 +16,7 @@ export function nuevoEvento({
   ubicacionReal = null,
   observaciones = null,
   articuloId = null,
+  anulaUuid = null,
   uuid = crypto.randomUUID(),
   ahora = new Date(),
 }) {
@@ -26,5 +27,7 @@ export function nuevoEvento({
   if (nota) evento.observaciones = nota;
   // Cuando un código está en varias líneas, el servidor no puede adivinar cuál contó.
   if (articuloId !== null) evento.articuloId = articuloId;
+  // Una corrección no resta: anula el conteo anterior y deja el nuevo como el vigente.
+  if (anulaUuid !== null) evento.anulaUuid = anulaUuid;
   return evento;
 }

@@ -4,7 +4,7 @@
 import { indexarMaestro } from "../nucleo/maestro.js";
 import { buscar } from "../nucleo/buscar.js";
 import { prefijoDeCodigos } from "../nucleo/prefijo-de-codigos.js";
-import { armarLista } from "../nucleo/lista-asignada.js";
+import { armarLista, resumenDeAvance } from "../nucleo/lista-asignada.js";
 import { aTexto } from "../nucleo/cantidades.js";
 import { pendientes } from "../nucleo/plan-de-sincronizacion.js";
 import { el, montar } from "./dom.js";
@@ -67,22 +67,29 @@ export async function mostrarLoMio(contexto) {
         asignadas: asignacion.ubicaciones, articulos: indice.articulos(), conteos: paraLaLista(conteos),
         pasadaActivaId: vinculacion.pasada?.id ?? 0, esParcial: pasada.esParcial,
         articulosPermitidos: pasada.articulosPermitidos,
+        articulosContadosPorOtros: (asignacion.contados ?? []).map((c) => c.articulo_id),
       })
       : [];
+    const avance = resumenDeAvance(lista);
 
     if (!lista.length) {
       listado.replaceChildren(el("p", { clase: "aviso" },
-        "No tenés ubicaciones asignadas. Podés contar igual con «Escanear»."));
+        "Todavía no tenés sectores asignados, así que no podés contar. Pedile a quien reparte que te asigne los tuyos."));
       return;
     }
     // Los datos del maestro los escribe el cliente: todo pasa por `html`, que escapa.
-    listado.innerHTML = lista.map((u) => html`
+    listado.innerHTML = html`
+      <p class="avance">
+        <span><strong>${avance.porContar}</strong> por contar</span>
+        <span><strong>${avance.contados}</strong> contados</span>
+        <span><strong>${avance.total}</strong> SKU en total</span>
+      </p>` + lista.map((u) => html`
       <details class="ubicacion"${u.contados < u.total || u.total === 0 ? crudo(" open") : ""}>
         <summary>${u.avance}</summary>
         ${crudo(u.renglones.map((r) => html`
-          <button class="renglon${r.contado !== null ? " hecho" : ""}" data-articulo="${r.articuloId}">
-            <span>${r.contado !== null ? "✓ " : ""}${r.descripcion}</span>
-            <small>${r.sku}${r.contado !== null ? ` · contado ${aTexto(r.contado)}` : ""}</small>
+          <button class="renglon${r.hecho ? " hecho" : ""}" data-articulo="${r.articuloId}">
+            <span>${r.hecho ? "✓ " : ""}${r.descripcion}</span>
+            <small>${r.sku}${r.contado !== null ? ` · contado ${aTexto(r.contado)}` : r.porOtro ? " · contado por otro" : ""}</small>
           </button>`).join(""))}
       </details>`).join("");
   }

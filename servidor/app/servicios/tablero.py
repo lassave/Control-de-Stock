@@ -203,6 +203,9 @@ def _armar_fila(fila, proyecto, asignados):
         # MAX() sobre un LEFT JOIN sin conteos da NULL, y bool(None) es
         # False: un artículo sin contar no puede estar fuera de asignación.
         "fuera_asignacion": bool(fila["fuera_asignacion"]),
+        # Más de uno: dos personas contaron lo mismo sin enterarse (sin señal) y
+        # el total es la suma. Una corrección no entra: anula el anterior.
+        "conteos_vigentes": fila["cantidad_conteos"],
         # Lista vacía = nadie tiene asignada la ubicación de este artículo,
         # el caso que conviene resaltar: es lo que corre riesgo de no
         # contarse.

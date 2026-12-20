@@ -8,7 +8,7 @@
 //
 // Nada de /api/ pasa por acá: solo se atiende lo que cuelga de /m/.
 
-const CACHE = "control-de-stock-movil-v5";
+const CACHE = "control-de-stock-movil-v6";
 
 const ARCHIVOS = [
   "/m/",
@@ -36,9 +36,11 @@ const ARCHIVOS = [
   "/m/nucleo/prefijo-de-codigos.js",
   "/m/nucleo/plan-de-sincronizacion.js",
   "/m/nucleo/reglas-de-carga.js",
+  "/m/nucleo/reglas-de-sector.js",
   "/m/ui/aviso-instalar.js",
   "/m/ui/dom.js",
   "/m/ui/escapar.js",
+  "/m/ui/pantalla-cartel.js",
   "/m/ui/pantalla-contar.js",
   "/m/ui/pantalla-elegir-linea.js",
   "/m/ui/pantalla-ficha.js",

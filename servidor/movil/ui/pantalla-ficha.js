@@ -4,8 +4,10 @@
 import { aTexto } from "../nucleo/cantidades.js";
 import { nuevoEvento } from "../nucleo/evento-conteo.js";
 import { contadoPorArticulo } from "../nucleo/lista-asignada.js";
+import { eventosDeCorreccion, puedeContar, yaContado as quienYaContó } from "../nucleo/reglas-de-sector.js";
 import { validar } from "../nucleo/reglas-de-carga.js";
 import { el } from "./dom.js";
+import { cartelSector, cartelYaContado } from "./pantalla-cartel.js";
 
 // `hallazgo` es el resultado de `indice.hallar` / `indice.porId` (tipo «encontrado»).
 // Devuelve una promesa que se resuelve con true si se guardó un conteo.
@@ -14,6 +16,21 @@ export async function mostrarFicha(contexto, hallazgo) {
   const { articulo, admiteDecimales, codigo } = hallazgo;
   const vinculacion = await almacen.vinculacion();
   const pasadaId = vinculacion.pasada?.id ?? 0;
+
+  // Solo se cuenta lo del propio sector, y lo ya contado no se pisa sin querer.
+  const asignacion = await almacen.asignacion();
+  const sector = puedeContar(articulo, asignacion?.ubicaciones ?? []);
+  if (sector.tipo !== "ok") { await cartelSector(sector); return false; }
+
+  const conteosLocales = (await almacen.conteos()).map((c) => ({
+    articuloId: c.articuloId, uuid: c.evento.uuid, anulaUuid: c.evento.anulaUuid ?? null,
+    estadoSync: c.estadoSync, pasadaId: c.pasadaId ?? 0,
+  }));
+  const previo = quienYaContó(articulo.id, {
+    contadosServidor: asignacion?.contados ?? [], conteosLocales,
+    operario: vinculacion.operario, pasadaId,
+  });
+  if (previo && !(await cartelYaContado(previo))) return false;
 
   const previos = (await almacen.conteos())
     .filter((c) => c.articuloId === articulo.id && (c.pasadaId ?? 0) === pasadaId)
@@ -48,6 +65,12 @@ export async function mostrarFicha(contexto, hallazgo) {
         codigo, milesimas, ubicacionReal: ubicacion.value, observaciones: observaciones.value,
         articuloId: articulo.id,
       });
+      // Corregir: primero se anula lo anterior (queda registrado), después va lo nuevo.
+      if (previo) {
+        for (const anulacion of eventosDeCorreccion({ uuids: previo.uuids, codigo, articuloId: articulo.id })) {
+          await almacen.agregarConteo(anulacion, { articuloId: articulo.id, pasadaId });
+        }
+      }
       await almacen.agregarConteo(evento, { articuloId: articulo.id, pasadaId });
       // Sin esperarla: el conteo ya está guardado en el celular; subirlo es aparte
       // y no puede demorar al operario.

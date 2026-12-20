@@ -435,3 +435,35 @@ def test_tablero_muestra_a_quien_le_toca(con, escenario):
 
     assert fila_a["asignado_a"] == ["Juan"]
     assert fila_c["asignado_a"] == []
+
+
+def test_un_conteo_no_marca_contado_varias_veces(con, escenario):
+    contar(con, escenario, "A", 5000, "u-1")
+
+    fila = tablero.filas(con, escenario["proyecto_id"])[0]
+
+    assert fila["conteos_vigentes"] == 1
+
+
+def test_dos_conteos_vigentes_del_mismo_sku_se_marcan(con, escenario):
+    # Dos celulares sin señal contaron lo mismo: el tablero los suma, y tiene que avisar.
+    contar(con, escenario, "A", 5000, "u-1")
+    contar(con, escenario, "A", 5000, "u-2")
+
+    fila = tablero.filas(con, escenario["proyecto_id"])[0]
+
+    assert fila["conteos_vigentes"] == 2
+
+
+def test_una_correccion_vuelve_a_un_solo_conteo_vigente(con, escenario):
+    contar(con, escenario, "A", 5000, "u-1")
+    conteos.registrar(con, escenario["proyecto_id"], escenario["juan"]["id"], {
+        "uuid": "u-2", "codigo": "A", "cantidad": 0, "anula_uuid": "u-1",
+        "timestamp_dispositivo": "2026-08-10T10:00:00Z",
+    })
+    contar(con, escenario, "A", 7000, "u-3")
+
+    fila = tablero.filas(con, escenario["proyecto_id"])[0]
+
+    assert fila["conteos_vigentes"] == 1
+    assert fila["ultimo_conteo"] == 7000

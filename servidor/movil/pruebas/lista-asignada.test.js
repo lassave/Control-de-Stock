@@ -90,3 +90,35 @@ test("permitido: en un recuento parcial solo vale lo marcado, y vacío no permit
   assert.equal(permitido({ id: 7 }, true, [5, 6]), false);
   assert.equal(permitido({ id: 5 }, true, []), false);
 });
+
+// --- lo que contaron otros también cuenta como hecho ----------------------------
+
+import { resumenDeAvance } from "../nucleo/lista-asignada.js";
+
+test("un artículo contado por otro figura hecho, sin cantidad", () => {
+  const lista = armarLista({
+    asignadas: ["A"], articulos: [articulo(1, "A"), articulo(2, "A")], conteos: [],
+    pasadaActivaId: 1, articulosContadosPorOtros: [2],
+  });
+
+  const [r1, r2] = lista[0].renglones;
+  assert.equal(r1.hecho, false);
+  assert.equal(r2.hecho, true);
+  assert.equal(r2.contado, null);
+  assert.equal(r2.porOtro, true);
+  assert.equal(lista[0].contados, 1);
+});
+
+test("el resumen cuenta SKU por contar, contados y total entre todos los sectores", () => {
+  const lista = armarLista({
+    asignadas: ["A", "B"],
+    articulos: [articulo(1, "A"), articulo(2, "A"), articulo(3, "B"), articulo(4, "Z")],
+    conteos: [conteo(1, "u1", 1000)], pasadaActivaId: 1, articulosContadosPorOtros: [3],
+  });
+
+  assert.deepEqual(resumenDeAvance(lista), { total: 3, contados: 2, porContar: 1 });
+});
+
+test("el resumen sin sectores es todo cero", () => {
+  assert.deepEqual(resumenDeAvance([]), { total: 0, contados: 0, porContar: 0 });
+});

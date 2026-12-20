@@ -27,11 +27,13 @@ export function armarLista({
   pasadaActivaId = 0,
   esParcial = false,
   articulosPermitidos = [],
+  articulosContadosPorOtros = [],
 }) {
   // Un tilde de otra pasada no cuenta como avance de esta: un Conteo 1 ya cargado
   // no puede maquillar el progreso de un recuento abierto después.
   const contado = contadoPorArticulo(conteos.filter((c) => c.pasadaId === pasadaActivaId));
   const permitidos = new Set(articulosPermitidos);
+  const deOtros = new Set(articulosContadosPorOtros);
 
   const porUbicacion = new Map();
   for (const a of articulos) {
@@ -51,10 +53,14 @@ export function armarLista({
         codigos: a.codigos.join(", "),
         unidad: a.unidad,
         contado: contado.get(a.id) ?? null,
+        // Hecho es «ya está contado», lo haya contado yo u otro: lo que le falta
+        // al operario es lo que nadie contó todavía.
+        hecho: contado.has(a.id) || deOtros.has(a.id),
+        porOtro: !contado.has(a.id) && deOtros.has(a.id),
         articuloId: a.id,
         agregado: a.origen === "alta_rapida",
       }));
-    const contados = renglones.filter((r) => r.contado !== null).length;
+    const contados = renglones.filter((r) => r.hecho).length;
     return { ubicacion, renglones, contados, total: renglones.length,
       avance: `${ubicacion} — ${contados} de ${renglones.length}` };
   });
@@ -64,4 +70,12 @@ export function armarLista({
 // dentro de uno, solo lo marcado (y una lista vacía no permite nada, como en Android).
 export function permitido(articulo, esParcial, articulosPermitidos) {
   return !esParcial || articulosPermitidos.includes(articulo.id);
+}
+
+// Los números de arriba de «Lo mío»: cuántos SKU tiene el operario en sus sectores,
+// cuántos ya están contados y cuántos le faltan.
+export function resumenDeAvance(lista) {
+  const total = lista.reduce((n, u) => n + u.total, 0);
+  const contados = lista.reduce((n, u) => n + u.contados, 0);
+  return { total, contados, porContar: total - contados };
 }

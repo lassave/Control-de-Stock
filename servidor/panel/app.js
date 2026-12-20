@@ -110,6 +110,11 @@ function dibujarFila(fila) {
       `hizo fuera de la ubicación asignada al operario. El detalle exportado ` +
       `dice quién y dónde.">⚑ Sí</span>`
     : "";
+  const variasVeces = fila.conteos_vigentes > 1
+    ? `<span class="marca" title="Hay ${esc(fila.conteos_vigentes)} conteos vigentes de este ` +
+      `artículo: dos personas lo contaron sin enterarse y el total es la suma. ` +
+      `Si es un error, corregilo desde el celular.">⚑ contado ${esc(fila.conteos_vigentes)} veces</span>`
+    : "";
   const fecha = (fila.fecha || "").replace("T", " ").replace("Z", "");
 
   const agregado = fila.origen === "alta_rapida"
@@ -134,7 +139,7 @@ function dibujarFila(fila) {
       <td class="num">${esc(milesimasATexto(fila.dif))}</td>
       <td>
         <span class="estado ${clase}">${esc(fila.estado)}</span>
-        ${marca}
+        ${marca} ${variasVeces}
       </td>
       <td>${fueraDeSector}</td>
       <td>${esc(fecha)}</td>
