@@ -318,3 +318,23 @@ revisarlo.
 **Ninguna cuenta puede cambiar su propia contraseña estando logueada.**
 Se pasa por "olvidé mi contraseña" incluso para eso. Si en el uso real
 esto resulta incómodo, es una extensión chica y acotada.
+
+## Importación del maestro
+
+**No hay forma de sumar un campo al mapeo después de empezar a contar, si
+ese campo es parte de la "clave".** `_aplicar_clave` arma el SKU de cada
+línea como `sku|<columnas de la clave>`. Si alguien se olvidó de habilitar
+una columna —por ejemplo Condición: Normal/Usado/FOC— y recién la agrega a
+la clave en una reimportación posterior, el SKU de todas las líneas que la
+llevan cambia, y el upsert por `(proyecto_id, sku)` no reconoce las líneas
+viejas como las mismas: en vez de completar el dato que faltaba, crea
+artículos nuevos. No se pierde lo contado —sigue atado al artículo viejo,
+intacto— pero quedan duplicados: el artículo viejo con el conteo y uno
+nuevo sin nada, y alguien tiene que notar el problema y limpiarlo a mano.
+
+Falta separar "qué datos trae cada línea" de "qué hace que dos líneas sean
+la misma": hoy agregar un campo al mapeo y agregarlo a la clave es la
+misma operación, y debería poder ser dos cosas distintas. Mientras tanto,
+si hace falta sumar un campo que forma parte de la clave después de haber
+empezado a contar, conviene agregarlo a mano en el archivo de origen en
+vez de sumarlo a la clave en una reimportación.
