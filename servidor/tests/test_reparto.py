@@ -177,8 +177,16 @@ def test_avance_por_operario_cuenta_lo_propio(con, escenario):
     assert juan["ubicaciones"] == ["Deposito A", "Deposito B"]
 
 
-def test_avance_por_operario_no_cuenta_lo_que_conto_otro(con, escenario):
-    """«Contado» es lo que hizo el propio operario, no cualquiera."""
+def test_avance_por_operario_cuenta_lo_que_conto_cualquiera(con, escenario):
+    """«Contado» es que el artículo esté contado, lo haya contado quien sea
+    —la misma pregunta que se hace el celular con «Lo mío»—, no que lo haya
+    contado específicamente este operario.
+
+    Antes decía lo contrario a propósito: esta tarjeta llegó a mostrar
+    «le falta» a dos operarios que ya habían terminado su sector entre los
+    dos, porque cada uno solo se llevaba el crédito de lo que había tocado
+    con su propia mano.
+    """
     asignaciones.reemplazar(
         con, escenario["pasada_id"], escenario["juan"]["id"], ["Deposito A"]
     )
@@ -186,8 +194,32 @@ def test_avance_por_operario_no_cuenta_lo_que_conto_otro(con, escenario):
 
     juan = operario_de(reparto.avance_por_operario(con, escenario["proyecto_id"]), "Juan")
 
-    assert juan["contados"] == 0
-    assert juan["avance_pct"] == 0.0
+    assert juan["contados"] == 1
+    assert juan["avance_pct"] == 100.0
+
+
+def test_dos_operarios_que_comparten_sector_lo_ven_completo_los_dos(con, escenario):
+    """El caso real que lo hizo notar: Sofía y Javier se reparten el mismo
+    sector para un barrido más rápido. Entre los dos lo terminan, pero sin
+    este cambio ninguna de las dos tarjetas lo dice nunca —cada una muestra
+    «le falta» lo que en realidad contó el compañero—.
+    """
+    asignaciones.reemplazar(
+        con, escenario["pasada_id"], escenario["juan"]["id"], ["Deposito B"]
+    )
+    asignaciones.reemplazar(
+        con, escenario["pasada_id"], escenario["maria"]["id"], ["Deposito B"]
+    )
+    contar(con, escenario, escenario["juan"], "B", 50000, "u1")
+
+    resultado = reparto.avance_por_operario(con, escenario["proyecto_id"])
+    juan = operario_de(resultado, "Juan")
+    maria = operario_de(resultado, "Maria")
+
+    assert juan["sin_contar"] == 0
+    assert maria["sin_contar"] == 0
+    assert juan["avance_pct"] == 100.0
+    assert maria["avance_pct"] == 100.0
 
 
 def test_avance_por_operario_omite_a_quien_no_tiene_nada_asignado(con, escenario):

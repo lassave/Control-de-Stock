@@ -66,13 +66,17 @@ def filas(con, proyecto_id, filtros=None):
 
 
 def avance_por_operario(con, proyecto_id, filtros=None):
-    """El resumen de cada operario: cuánto le tocó, cuánto contó él mismo.
+    """El resumen de cada operario: cuánto le tocó, cuánto de eso ya está contado.
 
-    «Contado» es lo que el propio operario contó, no lo que contó cualquiera
-    —a diferencia de «contado_por» en `filas`—: es la misma pregunta que se
-    hace la pantalla «Lo mío» del celular, aplicada a todos a la vez. Solo
-    aparecen los operarios con al menos una ubicación asignada; uno sin nada
-    asignado no tiene ningún resumen que mostrar.
+    «Contado» es que el artículo esté contado, lo haya contado quien sea —la
+    misma pregunta que se hace la pantalla «Lo mío» del celular, aplicada a
+    todos a la vez—, no que lo haya contado específicamente este operario.
+    Dos personas que se reparten el mismo sector para ir más rápido tienen
+    que verlo completo las dos apenas está completo entre las dos: si cada
+    una se quedara solo con el crédito de lo que tocó con su propia mano,
+    ninguna de las dos tarjetas diría «completo» aunque el sector ya lo
+    esté. Solo aparecen los operarios con al menos una ubicación asignada;
+    uno sin nada asignado no tiene ningún resumen que mostrar.
     """
     con_ubicaciones = asignaciones.operarios_con_ubicaciones(con)
     todas = filas(con, proyecto_id, filtros)
@@ -94,7 +98,7 @@ def avance_por_operario(con, proyecto_id, filtros=None):
                 "sku": fila["sku"],
                 "descripcion": fila["descripcion"],
                 "estado": fila["estado"],
-                "contado": nombre in fila["contado_por"],
+                "contado": bool(fila["contado_por"]),
             }
             for fila in propias
         ]
