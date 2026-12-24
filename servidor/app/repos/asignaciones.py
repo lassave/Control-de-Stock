@@ -43,19 +43,27 @@ def de_operario(con, pasada_id, operario_id):
     return [fila["ubicacion"] for fila in filas]
 
 
-def contados_en_pasada(con, pasada_id):
+def contados_en_pasada(con, pasada_id, ubicaciones_propias=()):
     """Lo que ya está contado en esta pasada, por quien sea.
 
     Es lo que le permite al celular avisar «ya fue contado por Juan» antes de
-    cargar algo encima. Va el uuid porque corregir es anular ese conteo, pero no
-    la cantidad: el conteo es ciego y lo que contó otro no se le muestra a nadie.
+    cargar algo encima. Va el uuid porque corregir es anular ese conteo. El
+    conteo sigue siendo ciego —lo que contó otro no se le muestra a nadie—,
+    con una sola excepción: si la ubicación del artículo también es propia
+    de quien pregunta, va la cantidad. Ahí los dos comparten sector y pueden
+    haber encontrado el mismo SKU en dos rincones distintos; sin la
+    cantidad, quien llega después no tiene forma de sumar lo que encontró a
+    lo que ya encontró el compañero, y termina adivinando o corrigiendo por
+    las dudas —pisando lo que el compañero contó de verdad—.
     Una anulación y el conteo que anula no figuran: ya no valen.
     """
     filas = con.execute(
         """
-        SELECT c.articulo_id, c.uuid, c.operario_id, o.nombre AS operario
+        SELECT c.articulo_id, c.uuid, c.operario_id, o.nombre AS operario,
+               c.cantidad, a.ubicacion
         FROM conteo c
         JOIN operario o ON o.id = c.operario_id
+        JOIN articulo a ON a.id = c.articulo_id
         WHERE c.pasada_id = ?
           AND c.anula_uuid IS NULL
           AND c.uuid NOT IN (SELECT anula_uuid FROM conteo WHERE anula_uuid IS NOT NULL)
@@ -63,7 +71,20 @@ def contados_en_pasada(con, pasada_id):
         """,
         (pasada_id,),
     ).fetchall()
-    return [dict(fila) for fila in filas]
+
+    propias = set(ubicaciones_propias)
+    resultado = []
+    for fila in filas:
+        item = {
+            "articulo_id": fila["articulo_id"],
+            "uuid": fila["uuid"],
+            "operario_id": fila["operario_id"],
+            "operario": fila["operario"],
+        }
+        if fila["ubicacion"] in propias:
+            item["cantidad"] = fila["cantidad"]
+        resultado.append(item)
+    return resultado
 
 
 def de_operario_en_proyecto(con, proyecto_id, operario_id):
@@ -83,14 +104,15 @@ def de_operario_en_proyecto(con, proyecto_id, operario_id):
     pasada = proyectos.pasada_activa_de_operario(con, proyecto_id, operario_id)
     es_parcial = pasada_item.es_parcial(con, pasada["id"])
 
+    ubicaciones = de_operario(con, pasada["id"], operario_id)
     return {
         "pasada_id": pasada["id"],
         "pasada_numero": pasada["numero"],
         "pasada_etiqueta": pasada["etiqueta"],
         "es_parcial": es_parcial,
         "articulos_permitidos": pasada_item.de_pasada(con, pasada["id"]) if es_parcial else [],
-        "ubicaciones": de_operario(con, pasada["id"], operario_id),
-        "contados": contados_en_pasada(con, pasada["id"]),
+        "ubicaciones": ubicaciones,
+        "contados": contados_en_pasada(con, pasada["id"], ubicaciones),
     }
 
 

@@ -12,7 +12,8 @@
       "articulo_id": 1,
       "uuid": "6f1c0a52-2f2b-4c3e-9c43-5c0a3a1d9e11",
       "operario_id": 1,
-      "operario": "Juan"
+      "operario": "Juan",
+      "cantidad": 5000
     }
   ]
 }

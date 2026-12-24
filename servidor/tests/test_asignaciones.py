@@ -365,6 +365,42 @@ def test_contados_trae_lo_que_conto_otro_operario_con_su_nombre(con, escenario):
     assert "cantidad" not in contado  # el conteo es ciego: no se cuenta cuánto contó
 
 
+def test_contados_lleva_la_cantidad_si_comparte_la_ubicacion_de_quien_pregunta(con, escenario):
+    """Dos operarios que comparten sector pueden encontrar el mismo SKU en
+    dos rincones distintos: para que el segundo pueda sumar lo que encontró
+    en vez de adivinar, acá sí hace falta la cantidad. Sigue sin ser un
+    listado de cuánto contó cualquiera: solo asoma donde la ubicación
+    también es propia de quien pregunta.
+    """
+    maria = operarios.crear(con, "Maria")
+    asignaciones.reemplazar(
+        con, escenario["pasada_id"], escenario["juan"]["id"], ["Deposito A"]
+    )
+    _contar(con, escenario, maria, "A", "u-maria", cantidad=10000)
+
+    resultado = asignaciones.de_operario_en_proyecto(
+        con, escenario["proyecto_id"], escenario["juan"]["id"]
+    )
+
+    assert resultado["contados"][0]["cantidad"] == 10000
+
+
+def test_contados_no_lleva_la_cantidad_fuera_del_sector_compartido(con, escenario):
+    """Mismo caso, pero Juan tiene asignada otra ubicación: ahí sigue sin
+    ver cuánto contó Maria, porque no comparten sector."""
+    maria = operarios.crear(con, "Maria")
+    asignaciones.reemplazar(
+        con, escenario["pasada_id"], escenario["juan"]["id"], ["Deposito B"]
+    )
+    _contar(con, escenario, maria, "A", "u-maria", cantidad=10000)  # A es Deposito A
+
+    resultado = asignaciones.de_operario_en_proyecto(
+        con, escenario["proyecto_id"], escenario["juan"]["id"]
+    )
+
+    assert "cantidad" not in resultado["contados"][0]
+
+
 def test_contados_no_incluye_lo_anulado_ni_la_anulacion(con, escenario):
     maria = operarios.crear(con, "Maria")
     _contar(con, escenario, maria, "A", "u-1")

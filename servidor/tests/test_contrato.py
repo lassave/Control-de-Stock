@@ -100,11 +100,14 @@ def vivo(tmp_path_factory):
 
         # Hay que repartirle algo antes de preguntar, igual que en
         # capturar.py: sin asignación la respuesta viene con la lista vacía
-        # y no fija ningún nombre de campo.
-        c.put(
+        # y no fija ningún nombre de campo. pasada_id es obligatorio desde
+        # que hay recuentos concurrentes; sin él esto devuelve 400 y la
+        # asignación nunca llega a aplicarse.
+        asignacion = c.put(
             f"/api/proyectos/{proyecto['id']}/operarios/{operario['id']}/asignacion",
-            json={"ubicaciones": ["P-1"]},
+            json={"ubicaciones": ["P-1"], "pasada_id": proyecto["pasada"]["id"]},
         )
+        assert asignacion.status_code == 200, asignacion.json()
         respuestas["mis-ubicaciones"] = c.get(
             "/api/dispositivo/mis-ubicaciones", headers=cab
         ).json()
