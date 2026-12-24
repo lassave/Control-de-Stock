@@ -112,6 +112,11 @@
         asignadas quedan marcadas: son las que corren riesgo de no contarse.
       </p>
 
+      <div class="criterio" id="reparto-criterio" role="tablist" aria-label="Agrupar avance por">
+        <button data-criterio="operario" class="activa" role="tab">Por operario</button>
+        <button data-criterio="grupo" role="tab">Por grupo</button>
+      </div>
+
       <div class="filtros">
         <input id="reparto-filtro-texto" type="search" placeholder="Buscar por SKU o descripción">
         <select id="reparto-filtro-estado">
@@ -127,6 +132,7 @@
 
       <div class="tabla-envoltorio" id="reparto-envoltorio-tabla">
         <div id="reparto-operarios"></div>
+        <div id="reparto-grupos" class="oculta"></div>
       </div>
     </section>
 

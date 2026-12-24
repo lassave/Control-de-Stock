@@ -394,6 +394,47 @@ def test_el_avance_por_operario_se_arma_como_tarjetas_desplegables():
     assert "avance_pct" in js
 
 
+def test_avance_por_ubicacion_ofrece_ver_por_grupo():
+    html = (RUTA_PANEL / "index.html").read_text(encoding="utf-8")
+
+    assert 'id="reparto-grupos"' in html
+    assert 'data-criterio="operario"' in html
+    assert 'data-criterio="grupo"' in html
+
+
+def test_cambiar_el_criterio_de_reparto_alterna_las_dos_vistas():
+    js = (RUTA_PANEL / "app.js").read_text(encoding="utf-8")
+
+    inicio = js.index("function mostrarCriterioReparto(")
+    funcion = js[inicio:js.index("\n}\n", inicio)]
+
+    assert '"#reparto-operarios"' in funcion
+    assert '"#reparto-grupos"' in funcion
+    assert "classList.toggle" in funcion
+    assert '[data-criterio]' in funcion
+
+
+def test_refrescar_reparto_trae_el_avance_por_grupo():
+    js = (RUTA_PANEL / "app.js").read_text(encoding="utf-8")
+
+    assert "reparto/grupos?" in js
+    assert "dibujarTarjetaGrupo" in js
+
+
+def test_la_tarjeta_de_grupo_reusa_el_estilo_de_la_de_operario():
+    # Mismas clases que la tarjeta de operario: el CSS no se duplica, y las
+    # dos vistas se ven como parte de la misma pantalla.
+    js = (RUTA_PANEL / "app.js").read_text(encoding="utf-8")
+
+    inicio = js.index("function dibujarTarjetaGrupo(")
+    funcion = js[inicio:js.index("\n}\n", inicio)]
+
+    assert '"tarjeta-operario' in funcion
+    assert '"resumen-numerico"' in funcion
+    assert "dato-verde" in funcion
+    assert "dato-ambar" in funcion
+
+
 def test_el_panel_tiene_la_pestana_de_recuento():
     html = (RUTA_PANEL / "index.html").read_text(encoding="utf-8")
 

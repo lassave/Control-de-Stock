@@ -14,6 +14,8 @@ const estado = {
   // silencio lo que exporta el reparto.
   reparto: {
     filtros: { texto: "", estado: "", ubicacion: "" },
+    // "operario" o "grupo": qué tarjetas se ven en Avance por ubicación.
+    criterio: "operario",
   },
   recuento: {
     filtroTexto: "",
@@ -304,6 +306,60 @@ function dibujarTarjetaOperario(operario, abiertos) {
     </details>`;
 }
 
+/**
+ * Misma tarjeta que la de operario —mismas clases, mismo CSS— pero por
+ * grupo del maestro: acá no hay detalle fila por fila porque no hay un
+ * "dueño" del grupo al que mostrárselo, solo si está completo o no.
+ */
+function dibujarTarjetaGrupo(grupo, abiertos) {
+  const abierto = abiertos.has(grupo.grupo) ? " open" : "";
+  const claseAvance = grupo.avance_pct === 100 ? " completo"
+    : grupo.avance_pct > 0 ? " en-curso" : "";
+  const texto = grupo.sin_contar === 0
+    ? "Grupo terminado — lo contó quien sea, de cualquiera de los operarios asignados ahí."
+    : `Faltan ${esc(grupo.sin_contar)} artículos de este grupo, en cualquiera de sus ubicaciones.`;
+
+  return `
+    <details class="tarjeta-operario${claseAvance}" data-operario="${esc(grupo.grupo)}"${abierto}>
+      <summary>
+        <div class="resumen-operario">
+          <strong>${esc(grupo.grupo)}</strong>
+        </div>
+        <div class="resumen-numerico">
+          <div class="dato">
+            <span class="valor">${esc(grupo.total)}</span>
+            <span class="rotulo">Cantidad asignada</span>
+          </div>
+          <div class="dato">
+            <span class="valor dato-verde">${esc(grupo.contados)}</span>
+            <span class="rotulo">Cantidad contada</span>
+          </div>
+          <div class="dato">
+            <span class="valor dato-ambar">${esc(grupo.sin_contar)}</span>
+            <span class="rotulo">Cantidad sin contar</span>
+          </div>
+          <div class="dato">
+            <span class="valor">${esc(grupo.avance_pct)}%</span>
+            <span class="rotulo">% de avance</span>
+          </div>
+        </div>
+        <span class="flecha-desplegar" aria-hidden="true">▾</span>
+      </summary>
+      <p class="ayuda" style="padding: 0.6rem 1rem 1rem;">${texto}</p>
+    </details>`;
+}
+
+/** Cambia qué tarjetas se ven en Avance por ubicación: por operario o por
+ * grupo. Las dos se piden siempre junto con el refresco automático; esto
+ * solo cambia cuál de las dos está a la vista. */
+function mostrarCriterioReparto(nombre) {
+  estado.reparto.criterio = nombre;
+  $("#reparto-operarios").classList.toggle("oculta", nombre !== "operario");
+  $("#reparto-grupos").classList.toggle("oculta", nombre !== "grupo");
+  document.querySelectorAll("#reparto-criterio [data-criterio]")
+    .forEach((b) => b.classList.toggle("activa", b.dataset.criterio === nombre));
+}
+
 function parametrosDeFiltrosReparto() {
   return new URLSearchParams(estado.reparto.filtros).toString();
 }
@@ -324,19 +380,30 @@ async function refrescarReparto() {
   const envoltorio = $("#reparto-envoltorio-tabla");
   const scroll = envoltorio.scrollTop;
 
-  const datos = await pedir(
-    `/api/proyectos/${estado.proyecto.id}/reparto/operarios?${parametrosDeFiltrosReparto()}`);
+  const parametros = parametrosDeFiltrosReparto();
+  const [datos, porGrupo] = await Promise.all([
+    pedir(`/api/proyectos/${estado.proyecto.id}/reparto/operarios?${parametros}`),
+    pedir(`/api/proyectos/${estado.proyecto.id}/reparto/grupos?${parametros}`),
+  ]);
 
   // Por nombre, no por posición: el operario es único (la base lo exige) y
-  // el orden puede cambiar de un pedido a otro.
+  // el orden puede cambiar de un pedido a otro. Mismo criterio para el
+  // grupo, que tampoco se repite.
   const abiertos = new Set(
     [...document.querySelectorAll("#reparto-operarios details[open]")]
+      .map((detalle) => detalle.dataset.operario),
+  );
+  const abiertosGrupo = new Set(
+    [...document.querySelectorAll("#reparto-grupos details[open]")]
       .map((detalle) => detalle.dataset.operario),
   );
 
   $("#reparto-operarios").innerHTML = datos.operarios
     .map((o) => dibujarTarjetaOperario(o, abiertos))
     .join("") || "<p>Ningún operario tiene una ubicación asignada todavía.</p>";
+  $("#reparto-grupos").innerHTML = porGrupo.grupos
+    .map((g) => dibujarTarjetaGrupo(g, abiertosGrupo))
+    .join("") || "<p>El maestro todavía no tiene grupos cargados.</p>";
   actualizarEnlaceExportacionReparto();
 
   const ubicaciones = datos.operarios.flatMap((o) => o.detalle.map((d) => d.ubicacion));
@@ -1361,6 +1428,9 @@ function conectarEventos() {
     });
     refrescarReparto();
   });
+
+  document.querySelectorAll("#reparto-criterio [data-criterio]").forEach((boton) =>
+    boton.addEventListener("click", () => mostrarCriterioReparto(boton.dataset.criterio)));
 
   $("#form-tolerancia").addEventListener("submit", async (evento) => {
     evento.preventDefault();
