@@ -53,6 +53,7 @@ def filas(con, proyecto_id, filtros=None):
     return [
         {
             "ubicacion": fila["ubicacion"],
+            "grupo": fila["grupo"],
             "id_orden": fila["id_orden"],
             "sku": fila["sku"],
             "descripcion": fila["descripcion"],
@@ -116,6 +117,41 @@ def avance_por_operario(con, proyecto_id, filtros=None):
         })
 
     return resultado
+
+
+def avance_por_grupo(con, proyecto_id, filtros=None):
+    """El resumen de cada grupo del maestro: cuánto tiene, cuánto de eso ya
+    está contado —lo haya contado quien sea—.
+
+    No hay un operario «dueño» de un grupo como sí lo hay de una ubicación
+    asignada, así que acá no hace falta la misma salvedad que en
+    `avance_por_operario`: un grupo repartido entre varios avanza con
+    cualquiera de los dos, y no hay otra lectura posible que tenga sentido.
+    Los artículos sin grupo no aparecen en ningún resumen: no hay nada que
+    agrupar ahí, y juntarlos bajo un grupo «vacío» confundiría más de lo
+    que ayuda.
+    """
+    por_grupo = {}
+    for fila in filas(con, proyecto_id, filtros):
+        grupo = fila["grupo"]
+        if not grupo:
+            continue
+        datos = por_grupo.setdefault(grupo, {"total": 0, "contados": 0})
+        datos["total"] += 1
+        if fila["contado_por"]:
+            datos["contados"] += 1
+
+    resultado = [
+        {
+            "grupo": grupo,
+            "total": datos["total"],
+            "contados": datos["contados"],
+            "sin_contar": datos["total"] - datos["contados"],
+            "avance_pct": round(datos["contados"] / datos["total"] * 100, 1),
+        }
+        for grupo, datos in por_grupo.items()
+    ]
+    return sorted(resultado, key=lambda item: item["grupo"])
 
 
 def avance_de_pasada(con, proyecto_id, pasada_id):

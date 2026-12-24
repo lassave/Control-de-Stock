@@ -275,6 +275,24 @@ def ver_avance_por_operario(
         raise _no_encontrada(error) from error
 
 
+@router.get("/proyectos/{proyecto_id}/reparto/grupos")
+def ver_avance_por_grupo(
+    proyecto_id: int,
+    request: Request,
+    tipo: str = "", material: str = "", grupo: str = "",
+    ubicacion: str = "", estado: str = "", texto: str = "",
+    solo_errores_carga: bool = False,
+):
+    con = _con(request)
+    filtros = _filtros(
+        tipo, material, grupo, ubicacion, estado, texto, solo_errores_carga
+    )
+    try:
+        return {"grupos": reparto.avance_por_grupo(con, proyecto_id, filtros)}
+    except ValueError as error:
+        raise _no_encontrada(error) from error
+
+
 @router.get("/proyectos/{proyecto_id}/resumen")
 def ver_resumen(proyecto_id: int, request: Request):
     try:

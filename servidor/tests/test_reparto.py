@@ -13,13 +13,13 @@ from app.servicios import importacion, reparto, tablero
 def escenario(con):
     proyecto_id = proyectos.crear(con, "Cliente X")
     contenido = (
-        "sku,detalle,ubic,stock\n"
-        "A,Tornillo,Deposito A,100\n"
-        "B,Tuerca,Deposito B,50\n"
-        "C,Arandela,,10\n"
+        "sku,detalle,grupo,ubic,stock\n"
+        "A,Tornillo,Ferreteria,Deposito A,100\n"
+        "B,Tuerca,Ferreteria,Deposito B,50\n"
+        "C,Arandela,Bazar,,10\n"
     ).encode("utf-8")
     importacion.importar(con, proyecto_id, contenido, {
-        "sku": "sku", "descripcion": "detalle", "ubicacion": "ubic",
+        "sku": "sku", "descripcion": "detalle", "grupo": "grupo", "ubicacion": "ubic",
         "stock_sistema": "stock",
     })
     pasada = proyectos.pasada_abierta(con, proyecto_id)
@@ -251,6 +251,70 @@ def test_avance_por_operario_respeta_los_filtros(con, escenario):
 
     assert juan["total"] == 1
     assert [d["sku"] for d in juan["detalle"]] == ["A"]
+
+
+# --- El resumen por grupo -----------------------------------------------------
+
+def grupo_de(resultado, grupo):
+    return next(g for g in resultado if g["grupo"] == grupo)
+
+
+def test_avance_por_grupo_cuenta_lo_contado_por_cualquiera(con, escenario):
+    """«Ferreteria» tiene a A (Deposito A) y B (Deposito B): da lo mismo
+    quién cuente cada uno, el grupo avanza igual —no hay operario dueño de
+    un grupo, por eso no hace falta mirar quién lo contó, solo si está
+    contado—."""
+    contar(con, escenario, escenario["juan"], "A", 40000, "u1")
+
+    resultado = reparto.avance_por_grupo(con, escenario["proyecto_id"])
+    ferreteria = grupo_de(resultado, "Ferreteria")
+
+    assert ferreteria["total"] == 2
+    assert ferreteria["contados"] == 1
+    assert ferreteria["sin_contar"] == 1
+    assert ferreteria["avance_pct"] == 50.0
+
+
+def test_un_grupo_terminado_entre_dos_operarios_da_cien_por_ciento(con, escenario):
+    """El caso real: dos operarios se reparten un grupo para ir más rápido."""
+    contar(con, escenario, escenario["juan"], "A", 40000, "u1")
+    contar(con, escenario, escenario["maria"], "B", 20000, "u2")
+
+    resultado = reparto.avance_por_grupo(con, escenario["proyecto_id"])
+    ferreteria = grupo_de(resultado, "Ferreteria")
+
+    assert ferreteria["sin_contar"] == 0
+    assert ferreteria["avance_pct"] == 100.0
+
+
+def test_avance_por_grupo_ignora_los_articulos_sin_grupo(con):
+    """Sin grupo no hay nada que agrupar: ese artículo no aparece en ningún
+    resumen, en vez de juntarse bajo un grupo «vacío» que confundiría más
+    de lo que ayuda."""
+    proyecto_id = proyectos.crear(con, "Sin grupos")
+    contenido = "sku,detalle,ubic\nA,Tornillo,Deposito A\n".encode("utf-8")
+    importacion.importar(con, proyecto_id, contenido, {
+        "sku": "sku", "descripcion": "detalle", "ubicacion": "ubic",
+    })
+
+    resultado = reparto.avance_por_grupo(con, proyecto_id)
+
+    assert resultado == []
+
+
+def test_avance_por_grupo_respeta_los_filtros(con, escenario):
+    resultado = reparto.avance_por_grupo(
+        con, escenario["proyecto_id"], {"ubicacion": "Deposito A"}
+    )
+
+    assert [g["grupo"] for g in resultado] == ["Ferreteria"]
+    assert grupo_de(resultado, "Ferreteria")["total"] == 1
+
+
+def test_avance_por_grupo_viene_ordenado_alfabeticamente(con, escenario):
+    resultado = reparto.avance_por_grupo(con, escenario["proyecto_id"])
+
+    assert [g["grupo"] for g in resultado] == ["Bazar", "Ferreteria"]
 
 
 # --- El avance de un recuento puntual ------------------------------------------

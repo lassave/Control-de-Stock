@@ -1039,6 +1039,32 @@ def test_ver_avance_por_operario_proyecto_inexistente(cliente):
     assert respuesta.status_code == 404
 
 
+def test_ver_avance_por_grupo(cliente, proyecto):
+    cliente.post(
+        f"/api/proyectos/{proyecto['id']}/maestro",
+        files={"archivo": ("maestro.csv", (
+            "sku,detalle,grupo,ubic\n"
+            "A,Tornillo,Ferreteria,Deposito A\n"
+            "B,Tuerca,Ferreteria,Deposito B\n"
+        ).encode("utf-8"), "text/csv")},
+        data={"mapeo": '{"sku": "sku", "descripcion": "detalle", '
+                       '"grupo": "grupo", "ubicacion": "ubic"}'},
+    )
+
+    respuesta = cliente.get(f"/api/proyectos/{proyecto['id']}/reparto/grupos")
+
+    assert respuesta.status_code == 200
+    grupos = respuesta.json()["grupos"]
+    assert grupos[0]["grupo"] == "Ferreteria"
+    assert grupos[0]["total"] == 2
+
+
+def test_ver_avance_por_grupo_proyecto_inexistente(cliente):
+    respuesta = cliente.get("/api/proyectos/999/reparto/grupos")
+
+    assert respuesta.status_code == 404
+
+
 # --- Vincular resuelve la pasada activa del operario -------------------------
 
 def test_vincular_devuelve_la_pasada_activa_del_operario(cliente, proyecto):
