@@ -30,7 +30,10 @@ export async function mostrarFicha(contexto, hallazgo) {
     contadosServidor: asignacion?.contados ?? [], conteosLocales,
     operario: vinculacion.operario, pasadaId,
   });
-  if (previo && !(await cartelYaContado(previo))) return false;
+  // true = corregir (anular y reemplazar), "sumar" = cargar aparte sin
+  // anular nada, false/null = no había nada que preguntar o se canceló.
+  const accionSobreLoPrevio = previo ? await cartelYaContado(previo) : null;
+  if (previo && !accionSobreLoPrevio) return false;
 
   const previos = (await almacen.conteos())
     .filter((c) => c.articuloId === articulo.id && (c.pasadaId ?? 0) === pasadaId)
@@ -65,8 +68,10 @@ export async function mostrarFicha(contexto, hallazgo) {
         codigo, milesimas, ubicacionReal: ubicacion.value, observaciones: observaciones.value,
         articuloId: articulo.id,
       });
-      // Corregir: primero se anula lo anterior (queda registrado), después va lo nuevo.
-      if (previo) {
+      // Corregir: primero se anula lo anterior (queda registrado), después va lo
+      // nuevo. Sumar es al revés a propósito: no se anula nada, el conteo nuevo
+      // se agrega aparte y el servidor ya suma solo los vigentes de un SKU.
+      if (previo && accionSobreLoPrevio !== "sumar") {
         for (const anulacion of eventosDeCorreccion({ uuids: previo.uuids, codigo, articuloId: articulo.id })) {
           await almacen.agregarConteo(anulacion, { articuloId: articulo.id, pasadaId });
         }

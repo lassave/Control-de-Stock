@@ -19,14 +19,20 @@ export function puedeContar(articulo, ubicacionesAsignadas) {
 }
 
 // Quién contó ya este artículo en esta pasada, o null si nadie. `uuids` son los
-// conteos vigentes: corregir es anular cada uno.
+// conteos vigentes: corregir es anular cada uno. `cantidadDeOtros` solo viaja
+// cuando el servidor mandó la cantidad de algún «otro» —comparten sector—: es
+// lo que permite sumar lo que uno encuentra en vez de corregir (anular y
+// reemplazar) a ciegas. Si nadie comparte sector con quien contó, el servidor
+// no manda cantidad y acá no hay nada para sumar.
 export function yaContado(articuloId, { contadosServidor, conteosLocales, operario, pasadaId }) {
   const anulados = new Set(conteosLocales.map((c) => c.anulaUuid).filter(Boolean));
-  const vigentes = new Map(); // uuid -> { nombre, esMio }
+  const vigentes = new Map(); // uuid -> { nombre, esMio, cantidad }
 
   for (const c of contadosServidor) {
     if (c.articulo_id !== articuloId || anulados.has(c.uuid)) continue;
-    vigentes.set(c.uuid, { nombre: c.operario, esMio: c.operario_id === operario.id });
+    vigentes.set(c.uuid, {
+      nombre: c.operario, esMio: c.operario_id === operario.id, cantidad: c.cantidad,
+    });
   }
   for (const c of conteosLocales) {
     if (c.articuloId !== articuloId || (c.pasadaId ?? 0) !== pasadaId) continue;
@@ -37,11 +43,16 @@ export function yaContado(articuloId, { contadosServidor, conteosLocales, operar
 
   const otros = [];
   let esMio = false;
-  for (const { nombre, esMio: mio } of vigentes.values()) {
-    if (mio) esMio = true;
-    else if (!otros.includes(nombre)) otros.push(nombre);
+  let cantidadDeOtros;
+  for (const { nombre, esMio: mio, cantidad } of vigentes.values()) {
+    if (mio) { esMio = true; continue; }
+    if (!otros.includes(nombre)) otros.push(nombre);
+    if (cantidad !== undefined) cantidadDeOtros = (cantidadDeOtros ?? 0) + cantidad;
   }
-  return { otros, yo: esMio, uuids: [...vigentes.keys()] };
+  return {
+    otros, yo: esMio, uuids: [...vigentes.keys()],
+    ...(cantidadDeOtros !== undefined ? { cantidadDeOtros } : {}),
+  };
 }
 
 // Las anulaciones que corrigen un conteo: la cantidad queda en cero y apunta al

@@ -27,8 +27,9 @@ test("un artículo sin ubicación en el maestro no se bloquea", () => {
 
 // --- ya contado ---------------------------------------------------------------
 
-const contadoServidor = (articuloId, uuid, operarioId, operario) =>
-  ({ articulo_id: articuloId, uuid, operario_id: operarioId, operario });
+const contadoServidor = (articuloId, uuid, operarioId, operario, cantidad) =>
+  ({ articulo_id: articuloId, uuid, operario_id: operarioId, operario,
+     ...(cantidad !== undefined ? { cantidad } : {}) });
 const local = (articuloId, uuid, extra = {}) =>
   ({ articuloId, uuid, anulaUuid: null, estadoSync: "pendiente", pasadaId: 1, ...extra });
 const yo = { id: 7, nombre: "Pablo" };
@@ -70,6 +71,52 @@ test("otro y yo: se informan los dos", () => {
   });
 
   assert.deepEqual(r, { otros: ["Juan"], yo: true, uuids: ["u1", "u1b", "mio"] });
+});
+
+// --- cantidad del compañero, solo cuando comparten sector ---------------------
+// El servidor manda «cantidad» en contadosServidor únicamente si la ubicación
+// del artículo también es propia de quien pregunta (ver contados_en_pasada en
+// el servidor). Acá no hay que decidir eso de nuevo: alcanza con sumar lo que
+// venga.
+
+test("sin compartir sector, el servidor no manda cantidad y no hay nada que sumar", () => {
+  const r = yaContado(1, {
+    contadosServidor: [contadoServidor(1, "u1", 3, "Juan")],  // sin cantidad: no comparten sector
+    conteosLocales: [], operario: yo, pasadaId: 1,
+  });
+
+  assert.equal(r.cantidadDeOtros, undefined);
+});
+
+test("compartiendo sector, la cantidad del compañero viaja para poder sumarla", () => {
+  const r = yaContado(1, {
+    contadosServidor: [contadoServidor(1, "u1", 3, "Juan", 10000)],
+    conteosLocales: [], operario: yo, pasadaId: 1,
+  });
+
+  assert.equal(r.cantidadDeOtros, 10000);
+});
+
+test("dos compañeros contaron lo mismo artículo: se suman sus cantidades", () => {
+  const r = yaContado(1, {
+    contadosServidor: [
+      contadoServidor(1, "u1", 3, "Juan", 10000),
+      contadoServidor(1, "u2", 4, "Maria", 5000),
+    ],
+    conteosLocales: [], operario: yo, pasadaId: 1,
+  });
+
+  assert.equal(r.cantidadDeOtros, 15000);
+});
+
+test("lo mío no suma a cantidadDeOtros: ya lo sé, no hace falta que me lo digan", () => {
+  const r = yaContado(1, {
+    contadosServidor: [contadoServidor(1, "u1", 3, "Juan", 10000)],
+    conteosLocales: [local(1, "mio")], operario: yo, pasadaId: 1,
+  });
+
+  assert.equal(r.yo, true);
+  assert.equal(r.cantidadDeOtros, 10000);
 });
 
 test("un conteo que ya anulé acá no cuenta como contado", () => {
