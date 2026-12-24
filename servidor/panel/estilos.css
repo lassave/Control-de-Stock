@@ -248,6 +248,13 @@ button.secundario, .boton.secundario {
   border-color: var(--borde);
 }
 
+/* Mientras está apretado y no más: :active vuelve solo al soltar, sin JS. */
+#actualizar-ahora:active {
+  background: var(--acento);
+  color: #fff;
+  border-color: var(--acento);
+}
+
 .tabla-envoltorio {
   overflow: auto;
   max-height: calc(100vh - 320px);

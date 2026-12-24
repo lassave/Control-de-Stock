@@ -588,6 +588,13 @@ def test_el_boton_de_actualizar_avisa_mientras_pide_los_datos():
     assert "disabled = false" in funcion
 
 
+def test_el_boton_de_actualizar_cambia_de_color_al_apretarlo():
+    # :active ya vuelve solo al color original al soltar, sin JS.
+    css = (RUTA_PANEL / "estilos.css").read_text(encoding="utf-8")
+
+    assert "#actualizar-ahora:active" in css
+
+
 def test_las_columnas_opcionales_del_tablero_se_pueden_esconder():
     html = (RUTA_PANEL / "index.html").read_text(encoding="utf-8")
     js = (RUTA_PANEL / "app.js").read_text(encoding="utf-8")
