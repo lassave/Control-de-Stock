@@ -133,6 +133,13 @@ class ContratoApiTest {
     }
 
     @Test
+    fun `parsea la cantidad de un companero que comparte sector`() {
+        val respuesta = json.decodeFromString<RespuestaMisUbicaciones>(leer("mis-ubicaciones"))
+
+        assertEquals(5000, respuesta.contados.single().cantidad)
+    }
+
+    @Test
     fun `parsea el estado de la pasada activa`() {
         // Sin esto el celular no puede saber si está en un recuento parcial
         // ni qué SKU tiene permitidos: no hay con qué bloquear el escaneo.

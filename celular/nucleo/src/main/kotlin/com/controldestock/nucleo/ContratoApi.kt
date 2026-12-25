@@ -134,6 +134,9 @@ data class ContadoRemoto(
     val uuid: String,
     @SerialName("operario_id") val operarioId: Int,
     val operario: String,
+    // Solo viaja si la ubicación del artículo también es propia de quien
+    // pregunta —comparten sector—. Sin eso, el conteo sigue siendo ciego.
+    val cantidad: Int? = null,
 )
 
 @Serializable

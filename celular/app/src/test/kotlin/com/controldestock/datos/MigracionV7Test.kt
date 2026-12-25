@@ -53,7 +53,7 @@ class MigracionV7Test {
 
     private fun abrirMigrada(ruta: String): BaseLocal =
         Room.databaseBuilder(contexto, BaseLocal::class.java, ruta)
-            .addMigrations(BaseLocal.MIGRACION_6_7)
+            .addMigrations(BaseLocal.MIGRACION_6_7, BaseLocal.MIGRACION_7_8)
             .build()
 
     @Test

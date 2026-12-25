@@ -139,7 +139,7 @@ class Contador(
         val previo = ReglasDeSector.yaContado(
             articuloId = articulo.id,
             contadosServidor = base.contadoAjenoDao().todos().map {
-                ContadoEnPasada(it.articuloId, it.uuid, it.operarioId, it.operario)
+                ContadoEnPasada(it.articuloId, it.uuid, it.operarioId, it.operario, it.cantidad)
             },
             conteosLocales = base.conteoDao().todos().map {
                 ConteoParaLista(it.articuloId, it.uuid, it.cantidad, it.anulaUuid, it.estadoSync, it.pasadaId)

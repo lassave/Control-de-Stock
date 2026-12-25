@@ -69,7 +69,9 @@ class ListaDeTrabajo(private val base: BaseLocal) {
         base.asignacionDao().reemplazar(respuesta.ubicaciones)
         base.pasadaItemDao().reemplazar(respuesta.articulosPermitidos)
         base.contadoAjenoDao().reemplazar(
-            respuesta.contados.map { ContadoAjenoEntidad(it.uuid, it.articuloId, it.operarioId, it.operario) },
+            respuesta.contados.map {
+                ContadoAjenoEntidad(it.uuid, it.articuloId, it.operarioId, it.operario, it.cantidad)
+            },
         )
 
         base.vinculacionDao().actual()?.let { actual ->

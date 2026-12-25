@@ -74,6 +74,7 @@ class MigracionTest {
             .addMigrations(
                 BaseLocal.MIGRACION_1_2, BaseLocal.MIGRACION_2_3, BaseLocal.MIGRACION_3_4,
                 BaseLocal.MIGRACION_4_5, BaseLocal.MIGRACION_5_6, BaseLocal.MIGRACION_6_7,
+                BaseLocal.MIGRACION_7_8,
             )
             .build()
 

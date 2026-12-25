@@ -196,7 +196,11 @@ data class PasadaItemEntidad(
 /**
  * Lo que ya está contado en la pasada activa, por cualquier operario, tal como
  * lo informó el servidor en el último refresco. Es lo que permite avisar «ya
- * fue contado por Juan» sin red. Sin cantidades: el conteo es ciego.
+ * fue contado por Juan» sin red, y —si comparte sector con quien pregunta—
+ * sumar lo que encuentra en vez de corregir a ciegas.
+ *
+ * `cantidad` solo viene con valor cuando el servidor decidió que corresponde
+ * (mismo sector); si no, sigue sin viajar y el conteo sigue siendo ciego.
  *
  * Se reemplaza entera en cada refresco, como `AsignacionEntidad`. La clave es el
  * uuid del conteo porque un artículo puede tener más de uno vigente.
@@ -207,4 +211,5 @@ data class ContadoAjenoEntidad(
     val articuloId: Int,
     val operarioId: Int,
     val operario: String,
+    val cantidad: Int? = null,
 )

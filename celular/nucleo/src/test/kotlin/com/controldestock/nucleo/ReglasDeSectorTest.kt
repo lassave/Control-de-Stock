@@ -9,8 +9,9 @@ class ReglasDeSectorTest {
 
     private val yo = OperarioActual(id = 7, nombre = "Pablo")
 
-    private fun ajeno(articuloId: Int, uuid: String, operarioId: Int, nombre: String) =
-        ContadoEnPasada(articuloId, uuid, operarioId, nombre)
+    private fun ajeno(
+        articuloId: Int, uuid: String, operarioId: Int, nombre: String, cantidad: Int? = null,
+    ) = ContadoEnPasada(articuloId, uuid, operarioId, nombre, cantidad)
 
     private fun local(
         articuloId: Int, uuid: String, anula: String? = null,
@@ -81,6 +82,52 @@ class ReglasDeSectorTest {
         )
 
         assertEquals(YaContado(listOf("Juan"), true, listOf("u1", "u1b", "mio")), r)
+    }
+
+    // --- cantidad del compañero, solo cuando comparten sector ---
+    // El servidor manda `cantidad` en ContadoEnPasada únicamente si la
+    // ubicación del artículo también es propia de quien pregunta (ver
+    // contados_en_pasada en el servidor). Acá no hay que decidir eso de
+    // nuevo: alcanza con sumar lo que venga.
+
+    @Test
+    fun `sin compartir sector no hay cantidad que sumar`() {
+        val r = ReglasDeSector.yaContado(1, listOf(ajeno(1, "u1", 3, "Juan")), emptyList(), yo, 1)
+
+        assertNull(r!!.cantidadDeOtros)
+    }
+
+    @Test
+    fun `compartiendo sector la cantidad del companero viaja para poder sumarla`() {
+        val r = ReglasDeSector.yaContado(
+            1, listOf(ajeno(1, "u1", 3, "Juan", cantidad = 10000)), emptyList(), yo, 1,
+        )
+
+        assertEquals(10000, r!!.cantidadDeOtros)
+    }
+
+    @Test
+    fun `dos companeros contaron lo mismo articulo se suman sus cantidades`() {
+        val r = ReglasDeSector.yaContado(
+            1,
+            listOf(
+                ajeno(1, "u1", 3, "Juan", cantidad = 10000),
+                ajeno(1, "u2", 4, "Maria", cantidad = 5000),
+            ),
+            emptyList(), yo, 1,
+        )
+
+        assertEquals(15000, r!!.cantidadDeOtros)
+    }
+
+    @Test
+    fun `lo mio no suma a cantidadDeOtros ya lo se, no hace falta que me lo digan`() {
+        val r = ReglasDeSector.yaContado(
+            1, listOf(ajeno(1, "u1", 3, "Juan", cantidad = 10000)), listOf(local(1, "mio")), yo, 1,
+        )
+
+        assertTrue(r!!.yo)
+        assertEquals(10000, r.cantidadDeOtros)
     }
 
     @Test

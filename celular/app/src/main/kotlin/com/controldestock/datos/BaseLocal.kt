@@ -30,7 +30,7 @@ class ConversorDeEstado {
         PasadaItemEntidad::class,
         ContadoAjenoEntidad::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 @TypeConverters(ConversorDeEstado::class)
@@ -230,6 +230,17 @@ abstract class BaseLocal : RoomDatabase() {
             }
         }
 
+        /**
+         * Suma `cantidad` a `contado_ajeno`: cuánto contó el compañero, para
+         * poder sumar lo que uno encuentra en vez de corregir a ciegas. Columna
+         * nueva y nullable, nada que migrar en las filas que ya había.
+         */
+        val MIGRACION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `contado_ajeno` ADD COLUMN `cantidad` INTEGER")
+            }
+        }
+
         fun de(contexto: Context): BaseLocal = instancia ?: synchronized(this) {
             instancia ?: Room.databaseBuilder(
                 contexto.applicationContext,
@@ -238,6 +249,7 @@ abstract class BaseLocal : RoomDatabase() {
             )
                 .addMigrations(
                     MIGRACION_1_2, MIGRACION_2_3, MIGRACION_3_4, MIGRACION_4_5, MIGRACION_5_6, MIGRACION_6_7,
+                    MIGRACION_7_8,
                 )
                 .build().also { instancia = it }
         }
