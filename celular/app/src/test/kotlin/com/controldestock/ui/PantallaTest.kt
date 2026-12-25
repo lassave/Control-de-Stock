@@ -284,4 +284,34 @@ class PantallaTest {
 
         assertTrue(texto.startsWith("Ya lo contaste vos."))
     }
+
+    @Test
+    fun `sin compartir sector no menciona cantidad ni ofrece sumar`() {
+        val texto = textoYaContado(com.controldestock.nucleo.YaContado(listOf("Juan"), false, listOf("u")))
+
+        assertFalse(texto.contains(":"))
+        assertFalse(texto.contains("sumalo", ignoreCase = true))
+        assertTrue(texto.contains("Corregir anula lo anterior y deja lo que cargues ahora."))
+    }
+
+    @Test
+    fun `compartiendo sector el texto trae la cantidad y ofrece sumar`() {
+        val texto = textoYaContado(
+            com.controldestock.nucleo.YaContado(listOf("Juan"), false, listOf("u"), cantidadDeOtros = 10000),
+        )
+
+        assertTrue(texto.contains("Ya fue contado por Juan: 10."))
+        assertTrue(texto.contains("sumalo", ignoreCase = true))
+    }
+
+    @Test
+    fun `se puede sumar solo cuando comparten sector`() {
+        assertFalse(sePuedeSumar(com.controldestock.nucleo.YaContado(listOf("Juan"), false, listOf("u"))))
+        assertFalse(sePuedeSumar(com.controldestock.nucleo.YaContado(emptyList(), true, listOf("u"))))
+        assertTrue(
+            sePuedeSumar(
+                com.controldestock.nucleo.YaContado(listOf("Juan"), false, listOf("u"), cantidadDeOtros = 5000),
+            ),
+        )
+    }
 }

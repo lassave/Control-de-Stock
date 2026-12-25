@@ -741,6 +741,17 @@ private fun App(base: BaseLocal, oscuro: Boolean, version: String, alCambiarTema
                     hallazgo = pide.hallazgo
                 }
             },
+            // Sumar es al revés a propósito: no se anula nada, el conteo
+            // nuevo se agrega aparte y el servidor ya suma solo los
+            // vigentes de un SKU.
+            alSumar = { pide ->
+                cartel = null
+                alcance.launch {
+                    previos = contador.conteosDe(pide.hallazgo.articulo)
+                    corrigiendo = emptyList()
+                    hallazgo = pide.hallazgo
+                }
+            },
             alCerrar = { cartel = null },
         )
     }
