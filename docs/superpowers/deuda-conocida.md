@@ -338,3 +338,23 @@ misma operación, y debería poder ser dos cosas distintas. Mientras tanto,
 si hace falta sumar un campo que forma parte de la clave después de haber
 empezado a contar, conviene agregarlo a mano en el archivo de origen en
 vez de sumarlo a la clave en una reimportación.
+
+## Tests de Android
+
+**`PantallaMiListaTest` se cuelga corriendo la suite completa en el
+servidor de Levin.** Nunca se había corrido `:app:testDebugUnitTest`
+entero en esa máquina (recién se instaló el entorno de Android ahí). Con
+todos los tests juntos, los métodos de `PantallaMiListaTest` quedan
+atascados adentro de
+`androidx.compose.ui.test.junit4.RobolectricIdlingStrategy.runUntilIdle`
+—confirmado con un thread dump, un hilo "SDK 34 Main Thread" al 100% sin
+soltar nunca "idle"— y terminan tirando `OutOfMemoryError` después de
+horas, no inmediatamente. Nada de esto toca `ReglasDeSector`,
+`ContadoAjeno` ni `CartelDeConteo`: no tiene relación con ningún cambio de
+esta rama. Corriendo nada más que el resto de los tests (sin los que usan
+`AndroidComposeTestRule`) todo pasa en menos de dos minutos. No se
+investigó si esto también pasa en la compu de desarrollo —ahí sí se corre
+esta suite de forma habitual, aparentemente sin este problema, pero no se
+confirmó con el mismo thread dump—. Antes de confiar en una corrida
+completa de `:app:testDebugUnitTest` en esta máquina, vale la pena
+revisarlo primero.
