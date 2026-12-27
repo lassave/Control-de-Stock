@@ -9,7 +9,7 @@ from fastapi.responses import RedirectResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import certificados, db
-from app.api import auth, dispositivos, panel
+from app.api import auth, dispositivos, panel, respaldo
 
 RUTA_PANEL = Path(__file__).parent.parent / "panel"
 RUTA_MOVIL = Path(__file__).parent.parent / "movil"
@@ -57,6 +57,7 @@ def crear_app(ruta_db=None):
     app.include_router(auth.router)
     app.include_router(panel.router)
     app.include_router(dispositivos.router)
+    app.include_router(respaldo.router)
 
     @app.get("/app.apk")
     def descargar_apk():

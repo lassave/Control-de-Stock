@@ -3,7 +3,7 @@
 import asyncio
 import uvicorn
 
-from app import certificados, direccion
+from app import certificados, direccion, respaldo
 from app.red import PUERTO_HTTPS, ip_local, ips_locales
 
 PUERTO = 8000
@@ -74,6 +74,14 @@ async def servir():
 
 
 def main():
+    # Antes que nada, y antes de que cualquier conexión abra la base: una
+    # restauración pedida desde el panel queda pendiente hasta el próximo
+    # arranque, porque reemplazar el archivo con el proceso anterior
+    # corriendo arruinaría tanto la base vieja como la nueva.
+    respaldo_anterior = respaldo.aplicar_restauracion_pendiente()
+    if respaldo_anterior:
+        print(f"Se restauró una base nueva. La anterior quedó en {respaldo_anterior}", flush=True)
+
     mostrar_encabezado()
     asyncio.run(servir())
 

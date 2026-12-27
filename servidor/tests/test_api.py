@@ -1612,3 +1612,71 @@ def test_el_tablero_informa_que_columnas_tienen_datos(cliente, proyecto):
     cuerpo = cliente.get(f"/api/proyectos/{proyecto['id']}/tablero").json()
 
     assert cuerpo["columnas_con_datos"] == ["ubicacion"]
+
+
+# --- Descargar y restaurar la base entera ------------------------------------
+
+def test_descargar_requiere_superusuario(tmp_path):
+    from tests.conftest import loguear
+
+    app = crear_app(str(tmp_path / "prueba-menor.db"))
+    with TestClient(app) as otro_cliente:
+        loguear(otro_cliente, rol="menor")
+        assert otro_cliente.get("/api/respaldo/descargar").status_code == 403
+
+
+def test_descargar_trae_la_base_real(cliente, tmp_path, monkeypatch, proyecto):
+    from app import respaldo
+
+    monkeypatch.setattr(respaldo, "RUTA_DB", tmp_path / "prueba.db")
+
+    respuesta = cliente.get("/api/respaldo/descargar")
+
+    assert respuesta.status_code == 200
+    assert respuesta.content.startswith(b"SQLite format 3\x00")
+    assert b"Cliente X" in respuesta.content  # el nombre del proyecto de la fixture
+
+
+def test_restaurar_requiere_superusuario(tmp_path):
+    from tests.conftest import loguear
+
+    app = crear_app(str(tmp_path / "prueba-menor2.db"))
+    with TestClient(app) as otro_cliente:
+        loguear(otro_cliente, rol="menor")
+        respuesta = otro_cliente.post(
+            "/api/respaldo/restaurar",
+            files={"archivo": ("base.db", b"lo que sea", "application/octet-stream")},
+        )
+        assert respuesta.status_code == 403
+
+
+def test_restaurar_deja_lista_la_restauracion(cliente, tmp_path, monkeypatch):
+    from app import respaldo
+
+    pendiente = tmp_path / "pendiente.db.restaurar"
+    monkeypatch.setattr(respaldo, "RUTA_PENDIENTE", pendiente)
+
+    base_subida = respaldo.copia_para_descargar(tmp_path / "prueba.db")
+    respuesta = cliente.post(
+        "/api/respaldo/restaurar",
+        files={"archivo": ("base.db", base_subida.read_bytes(), "application/octet-stream")},
+    )
+
+    assert respuesta.status_code == 200
+    assert "reiniciá" in respuesta.json()["mensaje"].lower()
+    assert pendiente.exists()
+
+
+def test_restaurar_rechaza_un_archivo_que_no_es_una_base(cliente, tmp_path, monkeypatch):
+    from app import respaldo
+
+    pendiente = tmp_path / "pendiente.db.restaurar"
+    monkeypatch.setattr(respaldo, "RUTA_PENDIENTE", pendiente)
+
+    respuesta = cliente.post(
+        "/api/respaldo/restaurar",
+        files={"archivo": ("base.db", b"esto no es una base", "application/octet-stream")},
+    )
+
+    assert respuesta.status_code == 400
+    assert not pendiente.exists()
