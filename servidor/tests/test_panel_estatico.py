@@ -292,7 +292,7 @@ def test_el_tablero_muestra_contado_por_y_fuera_de_sector_como_columnas_propias(
     html = (RUTA_PANEL / "index.html").read_text(encoding="utf-8")
     js = (RUTA_PANEL / "app.js").read_text(encoding="utf-8")
 
-    assert "<th>Contado por</th>" in html
+    assert '<th class="centrada">Contado<br>por</th>' in html
     assert "<th>Fuera de sector</th>" in html
     assert "contado_por.map((n) => esc(n))" in js
 
@@ -613,7 +613,7 @@ def test_el_tablero_muestra_solo_quien_conto_y_no_a_quien_le_tocaba():
     js = (RUTA_PANEL / "app.js").read_text(encoding="utf-8")
     tabla = html[html.index('<table id="tabla">'):html.index("</thead>", html.index('<table id="tabla">'))]
 
-    assert "Contado por" in tabla
+    assert "Contado<br>por" in tabla
     assert "Asignado a" not in tabla
     assert "fila.contado_por" in js
     # Los nombres son datos como cualquier otro: se escapan.

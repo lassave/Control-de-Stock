@@ -639,3 +639,27 @@ button.enlace {
 /* El atributo hidden pierde contra un display explícito: las celdas y los
    filtros escondidos tienen que desaparecer de verdad. */
 #tabla [hidden], .filtros [hidden] { display: none !important; }
+
+/* Tablero: descripción en renglones ya cortados y columnas centradas. */
+#tabla td.descripcion { white-space: nowrap; }
+#tabla th.centrada, #tabla td.centrada { text-align: center; }
+#tabla td.contado-por { text-transform: uppercase; }
+
+/* Se ven como botón apretado solo mientras dura el click. */
+#cambiar-tema:active, #cerrar-sesion-panel:active, #limpiar-filtros:active,
+#exportar-resumen:active, #exportar-detalle:active {
+  background: var(--acento);
+  color: #fff;
+  border-color: var(--acento);
+}
+
+/* Filtros y botones del tablero siempre en una línea. En pantallas anchas se
+   ven a tamaño normal; en las más chicas se achican en proporción. */
+#vista-tablero .filtros {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  white-space: nowrap;
+  font-size: clamp(0.6rem, calc((100vw - 40px) / 108), 1rem);
+}
+/* Se reparten el espacio libre para ocupar todo el ancho. */
+#vista-tablero .filtros > * { flex: 1 0 auto; padding: 0.45em 0.7em; text-align: center; justify-content: center; }

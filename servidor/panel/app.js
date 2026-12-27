@@ -90,6 +90,20 @@ function dibujarMetricas(resumen) {
     .join("");
 }
 
+// La descripción se corta en renglones de hasta 100 caracteres, sin partir
+// palabras, para que se lea entera. Solo cambia cómo se ve: el dato es el mismo.
+function enRenglones(texto, ancho = 100) {
+  const renglones = [""];
+  for (const palabra of String(texto ?? "").split(/\s+/).filter(Boolean)) {
+    const actual = renglones[renglones.length - 1];
+    if (!actual) renglones[renglones.length - 1] = palabra;
+    else if (actual.length + 1 + palabra.length <= ancho) {
+      renglones[renglones.length - 1] = `${actual} ${palabra}`;
+    } else renglones.push(palabra);
+  }
+  return renglones.map((r) => esc(r)).join("<br>");
+}
+
 function dibujarFila(fila) {
   const clase = ESTADOS[fila.estado] || "";
   // El borde lateral se ve escaneando la tabla con la mirada; el chip de
@@ -114,6 +128,7 @@ function dibujarFila(fila) {
     : "";
   const fecha = (fila.fecha || "").replace("T", " ").replace("Z", "");
 
+  const descripcion = enRenglones(fila.descripcion);
   const agregado = fila.origen === "alta_rapida"
     ? `<span class="marca">AGREGADO</span>`
     : "";
@@ -125,16 +140,16 @@ function dibujarFila(fila) {
       <td data-col="material">${esc(fila.material)}</td>
       <td class="sku">${esc(fila.sku)} ${agregado}</td>
       <td data-col="codigos_de_barra">${esc(fila.codigos_de_barra)}</td>
-      <td>${esc(fila.descripcion)}</td>
+      <td class="descripcion">${descripcion}</td>
       <td data-col="grupo">${esc(fila.grupo)}</td>
-      <td data-col="ubicacion">${esc(fila.ubicacion)}</td>
+      <td data-col="ubicacion" class="centrada">${esc(fila.ubicacion)}</td>
       <td>${esc(fila.ubicacion_real)}</td>
-      <td>${contadoPor}</td>
+      <td class="centrada contado-por">${contadoPor}</td>
       <td>${esc(fila.unidad)}</td>
-      <td class="num">${esc(milesimasATexto(fila.stock_sistema))}</td>
-      <td class="num">${esc(milesimasATexto(fila.ultimo_conteo))}</td>
-      <td class="num">${esc(milesimasATexto(fila.dif))}</td>
-      <td>
+      <td class="num centrada">${esc(milesimasATexto(fila.stock_sistema))}</td>
+      <td class="num centrada">${esc(milesimasATexto(fila.ultimo_conteo))}</td>
+      <td class="num centrada">${esc(milesimasATexto(fila.dif))}</td>
+      <td class="centrada">
         <span class="estado ${clase}">${esc(fila.estado)}</span>
         ${marca} ${variasVeces}
       </td>
