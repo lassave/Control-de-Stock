@@ -319,6 +319,22 @@ revisarlo.
 Se pasa por "olvidé mi contraseña" incluso para eso. Si en el uso real
 esto resulta incómodo, es una extensión chica y acotada.
 
+## Arranque del servidor
+
+**Reiniciar justo después de un `git pull` a veces crashea una vez, con
+`ValueError: Can't mix absolute and relative paths` en
+`staticfiles.py`.** Pasó dos veces en el servidor de Levin (20/12 y
+27/12), las dos justo después de actualizar archivos y reiniciar
+enseguida. El reintento automático de `arrancar_servicio.bat` no siempre
+lo resuelve al primer intento, pero sí al segundo o corriéndolo a mano.
+No se tocó ningún archivo Python en ninguno de los dos pulls que lo
+gatillaron, así que no parece ser el contenido del cambio — huele a una
+carrera entre el pull terminando de escribir `servidor/panel/` y el
+arranque leyéndolo (o el antivirus escaneando esos archivos recién
+escritos). No investigado a fondo. El chequeo de salud (cada 1 minuto) lo
+termina resolviendo solo igual, pero conviene verificar a mano después de
+un pull en vez de asumir que el primer reinicio funcionó.
+
 ## Importación del maestro
 
 **No hay forma de sumar un campo al mapeo después de empezar a contar, si
