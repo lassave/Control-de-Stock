@@ -293,7 +293,7 @@ def test_el_tablero_muestra_contado_por_y_fuera_de_sector_como_columnas_propias(
     js = (RUTA_PANEL / "app.js").read_text(encoding="utf-8")
 
     assert '<th class="centrada">Contado<br>por</th>' in html
-    assert "<th>Fuera de sector</th>" in html
+    assert "<th>Fuera de<br>sector</th>" in html
     assert "contado_por.map((n) => esc(n))" in js
 
 
@@ -654,3 +654,15 @@ def test_restaurar_pide_confirmacion_porque_no_se_puede_deshacer():
     assert "no se puede deshacer" in funcion.lower()
     assert "/api/respaldo/restaurar" in funcion
     assert "FormData" in funcion
+
+
+def test_el_tablero_tiene_todo_lo_que_el_js_busca_para_el_conteo_final():
+    html = (RUTA_PANEL / "index.html").read_text(encoding="utf-8")
+    tabla = html[html.index('<table id="tabla">'):html.index("</thead>", html.index('<table id="tabla">'))]
+
+    assert 'id="plegar-recuentos"' in tabla
+    assert 'id="th-dif"' in tabla
+    assert ">Conteo<br>final</button>" in tabla
+    assert ">Dif<br>final</button>" in tabla
+    assert ">Observaciones<br>final</button>" in tabla
+    assert tabla.count("col-detalle") == 3

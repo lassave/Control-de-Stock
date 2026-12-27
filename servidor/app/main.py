@@ -6,6 +6,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import RedirectResponse, FileResponse
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app import certificados, db
@@ -43,6 +44,21 @@ class PanelQueSeRevalida(StaticFiles):
         return respuesta
 
 
+class ComprimirTablero:
+    """Comprime solo el tablero, que es lo pesado y se pide todo el tiempo.
+
+    Las descargas (la app, la copia de la base) quedan como estaban.
+    """
+
+    def __init__(self, app):
+        self.app = app
+        self.comprimido = GZipMiddleware(app, minimum_size=1000, compresslevel=5)
+
+    async def __call__(self, scope, receive, send):
+        es_tablero = scope["type"] == "http" and scope["path"].endswith("/tablero")
+        await (self.comprimido if es_tablero else self.app)(scope, receive, send)
+
+
 def crear_app(ruta_db=None):
     ruta = str(ruta_db or RUTA_DB_POR_DEFECTO)
 
@@ -54,6 +70,7 @@ def crear_app(ruta_db=None):
         app.state.con.close()
 
     app = FastAPI(title="Control de Stock", lifespan=ciclo_de_vida)
+    app.add_middleware(ComprimirTablero)
     app.include_router(auth.router)
     app.include_router(panel.router)
     app.include_router(dispositivos.router)

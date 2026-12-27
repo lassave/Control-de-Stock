@@ -8,15 +8,22 @@
 </head>
 <body>
   <header class="barra">
-    <h1>Control de Stock</h1>
+    <h1>Control de Stock<span id="titulo-proyecto"></span></h1>
     <div class="barra-derecha oculta" id="barra-derecha">
-      <button id="cambiar-tema" class="secundario" type="button" aria-label="Cambiar entre tema claro y oscuro">
-        🌓 Tema
+      <button id="cambiar-tema" class="secundario boton-usuario" type="button" aria-label="Cambiar entre tema claro y oscuro">
+        <span>Tema</span>
+        <span class="icono-tema" aria-hidden="true">🌓</span>
       </button>
-      <button id="actualizar-ahora" class="secundario" type="button">🔄 Actualizar</button>
+      <button id="actualizar-ahora" class="secundario boton-usuario" type="button">
+        <span id="texto-actualizar">Actualizar</span>
+        <svg class="icono-actualizar" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><path d="M6.8 10.6A5.4 5.4 0 0 1 16.4 8.8M17.2 13.4A5.4 5.4 0 0 1 7.6 15.2"/><path d="M16.9 5.6v3.5h-3.5M7.1 18.4v-3.5h3.5"/></svg>
+      </button>
       <div id="proyecto-actual" class="proyecto-actual"></div>
-      <span id="usuario-logueado" class="usuario-logueado"></span>
-      <button id="cerrar-sesion-panel" class="secundario" type="button">Cerrar sesión</button>
+      <button id="cerrar-sesion-panel" class="secundario boton-usuario" type="button"
+              title="Cerrar sesión" aria-label="Cerrar sesión">
+        <span id="usuario-logueado"></span>
+        <svg class="circulo-cerrar" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>
+      </button>
     </div>
   </header>
 
@@ -71,17 +78,33 @@
           <option value="SIN CONTAR">Sin contar</option>
           <option value="CONSOLIDADO">Consolidado</option>
           <option value="A RECONTAR">A recontar</option>
+          <option value="AJUSTE">Ajuste</option>
         </select>
-        <select id="filtro-grupo"><option value="">Todos los grupos</option></select>
+        <details id="filtro-grupo" class="multiple">
+          <summary>Todos los grupos</summary>
+          <div class="multiple-opciones">
+            <div class="multiple-lista"></div>
+            <div class="multiple-botones">
+              <button type="button" data-aceptar>Aceptar</button>
+              <button type="button" class="secundario" data-cancelar>Cancelar</button>
+            </div>
+          </div>
+        </details>
         <select id="filtro-ubicacion"><option value="">Todas las ubicaciones</option></select>
-        <label class="casilla">
-          <input id="filtro-errores-carga" type="checkbox">
-          Posibles errores de carga
-        </label>
-        <label class="casilla">
-          <input id="filtro-agregados" type="checkbox">
-          Agregados
-        </label>
+        <details id="filtro-marcas" class="multiple">
+          <summary>Más filtros</summary>
+          <div class="multiple-opciones">
+            <div class="multiple-lista">
+            <label><input id="filtro-errores-carga" type="checkbox"> Posibles errores de carga</label>
+            <label><input id="filtro-agregados" type="checkbox"> Agregados</label>
+            <label><input id="filtro-fuera-sector" type="checkbox"> Fuera de sector</label>
+            </div>
+            <div class="multiple-botones">
+              <button type="button" data-aceptar>Aceptar</button>
+              <button type="button" class="secundario" data-cancelar>Cancelar</button>
+            </div>
+          </div>
+        </details>
         <button id="limpiar-filtros" class="secundario">Limpiar filtros</button>
         <a id="exportar-resumen" class="boton secundario">Exportar resumen</a>
         <a id="exportar-detalle" class="boton secundario">Exportar detalle</a>
@@ -91,18 +114,25 @@
         <table id="tabla">
           <thead>
             <tr>
-              <th>#</th><th data-col="tipo">Tipo</th><th data-col="material">Material</th><th>SKU</th>
-              <th data-col="codigos_de_barra">Código de barras</th>
+              <th>ID</th><th>SKU</th><th data-col="codigos_de_barra">Código de<br>barras</th>
               <th>Descripción</th><th data-col="grupo">Grupo</th><th data-col="ubicacion" class="centrada">Ubicación</th>
-              <th>Ub. real</th><th class="centrada">Contado<br>por</th><th>Un.</th>
-              <th class="num centrada">Sistema</th><th class="num centrada">Último<br>conteo</th>
-              <th class="num centrada">Dif.</th><th class="centrada">Estado</th><th>Fuera de sector</th>
-              <th>Fecha</th><th>Observaciones</th>
+              <th class="centrada">Contado<br>por</th><th>UN</th><th class="num centrada">Stock de<br>sistema</th>
+              <th class="num centrada col-detalle">Conteo</th><th id="th-dif" class="num centrada col-detalle">DIF</th>
+              <th id="th-obs" class="centrada col-detalle">Observaciones</th>
+              <th class="centrada th-final primero"><button type="button" id="plegar-recuentos" class="secundario plegar-recuentos"
+                title="Desplegar el detalle del conteo" aria-expanded="false">Conteo<br>final</button></th>
+              <th class="centrada th-final medio"><button type="button" class="secundario plegar-recuentos"
+                title="Desplegar el detalle del conteo" aria-expanded="false">Dif<br>final</button></th>
+              <th class="centrada th-final ultimo"><button type="button" class="secundario plegar-recuentos"
+                title="Desplegar el detalle del conteo" aria-expanded="false">Observaciones<br>final</button></th>
+              <th class="centrada">Estado</th><th>Fecha</th><th>Ubicación<br>real</th>
+              <th>Fuera de<br>sector</th><th class="centrada">Posible<br>error</th><th data-col="tipo">Tipo</th><th data-col="material">Material</th>
             </tr>
           </thead>
           <tbody></tbody>
         </table>
       </div>
+      <p id="resumen-filtro" class="resumen-filtro" role="status" hidden></p>
     </section>
 
     <section id="vista-reparto" class="vista oculta">
@@ -158,6 +188,11 @@
         <button>Guardar tolerancia</button>
       </form>
 
+      <div class="criterio" id="recuento-criterio" role="tablist" aria-label="Ver el recuento por">
+        <button data-vista-recuento="ubicacion" class="activa" role="tab" type="button">Por ubicación</button>
+        <button data-vista-recuento="grupo" role="tab" type="button">Por grupo</button>
+      </div>
+
       <h3>Ubicaciones a recontar</h3>
       <p class="ayuda">
         Arranca vacío: hay que marcar a propósito lo que entra al recuento.
@@ -170,6 +205,8 @@
         <button id="recuento-deseleccionar-todos" class="secundario" type="button">Deseleccionar todas</button>
       </div>
       <div id="recuento-ubicaciones"></div>
+      <div id="recuento-grupos" class="oculta"></div>
+      <button id="sumar-recuento" type="button" class="oculta"></button>
       <button id="abrir-recuento">Abrir recuento con las ubicaciones marcadas</button>
 
       <h3>Recuentos abiertos</h3>

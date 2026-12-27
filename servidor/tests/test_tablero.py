@@ -548,3 +548,51 @@ def test_quien_conto_algo_anulado_no_figura(con, escenario):
     })
 
     assert tablero.filas(con, escenario["proyecto_id"])[0]["contado_por"] == ["Maria"]
+
+
+def test_un_recuento_que_coincide_con_el_stock_queda_consolidado(con, escenario):
+    contar(con, escenario, "A", 10000, "u-1")  # el sistema dice 100
+    abrir_conteo_2(con, escenario["proyecto_id"])
+    contar(con, escenario, "A", 100000, "u-2")
+
+    fila = next(f for f in tablero.filas(con, escenario["proyecto_id"]) if f["sku"] == "A")
+    assert fila["estado"] == tablero.CONSOLIDADO
+
+
+def test_cada_recuento_queda_con_su_cantidad_y_su_diferencia(con, escenario):
+    contar(con, escenario, "A", 10000, "u-1")
+    abrir_conteo_2(con, escenario["proyecto_id"])
+    contar(con, escenario, "A", 90000, "u-2")
+    con.execute("UPDATE conteo SET observaciones = 'caja rota' WHERE uuid = 'u-2'")
+    con.commit()
+    con.execute(
+        "UPDATE pasada SET estado = 'cerrada' WHERE proyecto_id = ?",
+        (escenario["proyecto_id"],),
+    )
+    con.execute(
+        "INSERT INTO pasada (proyecto_id, numero, fecha_apertura) VALUES (?, 3, ?)",
+        (escenario["proyecto_id"], "2026-08-10T13:00:00Z"),
+    )
+    con.commit()
+    contar(con, escenario, "A", 100000, "u-3")
+
+    filas = {f["sku"]: f for f in tablero.filas(con, escenario["proyecto_id"])}
+
+    assert filas["A"]["recuentos"] == [
+        {"cantidad": 90000, "dif": -10000, "observaciones": "caja rota"},
+        {"cantidad": 100000, "dif": 0, "observaciones": None},
+    ]
+    assert filas["B"]["recuentos"] == []
+    assert (filas["A"]["conteo_inicial"], filas["A"]["dif_inicial"]) == (10000, -90000)
+    assert filas["B"]["conteo_inicial"] is None
+    assert tablero.resumen(con, escenario["proyecto_id"])["recuentos_max"] == 2
+    # El último recuento no anotó nada: queda lo escrito antes.
+    assert filas["A"]["observaciones_finales"] == "caja rota"
+    assert filas["A"]["observaciones_iniciales"] is None
+
+def test_las_columnas_de_recuento_aparecen_al_abrir_uno(con, escenario):
+    assert tablero.resumen(con, escenario["proyecto_id"])["hay_recuento"] is False
+
+    abrir_conteo_2(con, escenario["proyecto_id"])
+
+    assert tablero.resumen(con, escenario["proyecto_id"])["hay_recuento"] is True

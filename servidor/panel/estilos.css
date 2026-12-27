@@ -663,3 +663,158 @@ button.enlace {
 }
 /* Se reparten el espacio libre para ocupar todo el ancho. */
 #vista-tablero .filtros > * { flex: 1 0 auto; padding: 0.45em 0.7em; text-align: center; justify-content: center; }
+
+/* Todos los títulos del tablero van centrados. */
+#tabla thead th { text-align: center; }
+
+/* "Más filtros": desplegable donde se puede marcar más de una opción. */
+.multiple { border: 1px solid var(--borde); border-radius: 5px; background: var(--panel); }
+.multiple summary { cursor: pointer; }
+.multiple-opciones {
+  position: fixed;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.7rem 0.9rem;
+  text-align: left;
+  font-size: 0.95rem;
+  background: var(--panel);
+  border: 1px solid var(--borde-fuerte);
+  border-radius: 5px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 25%);
+}
+.multiple:not([open]) .multiple-opciones { display: none; }
+
+/* Se ve como los otros desplegables: flecha fina pegada a la derecha. */
+#vista-tablero .multiple { position: relative; }
+.multiple summary { list-style: none; padding-inline: 0.6em 1.6em; }
+.multiple summary::-webkit-details-marker { display: none; }
+.multiple summary::after {
+  content: "";
+  position: absolute;
+  right: 0.6em;
+  top: 50%;
+  width: 0.35em;
+  height: 0.35em;
+  border: solid currentColor;
+  border-width: 0 0.13em 0.13em 0;
+  transform: translateY(-75%) rotate(45deg);
+}
+
+/* "Dif" va tal cual, sin pasarlo todo a mayúsculas. */
+#tabla thead th.sin-mayusculas { text-transform: none; }
+
+/* Título con el nombre del proyecto, todo en mayúsculas. */
+.barra h1 { text-transform: uppercase; }
+
+/* El usuario activo es el botón para salir: nombre y una x en un círculo. */
+.boton-usuario { display: inline-flex; align-items: center; gap: 0.5rem; }
+.circulo-cerrar {
+  width: 1.4em;
+  height: 1.4em;
+  fill: color-mix(in srgb, var(--acento) 18%, transparent);
+  stroke: var(--acento);
+  stroke-width: 2;
+  stroke-linecap: round;
+  transition: transform 0.25s ease, fill 0.2s, stroke 0.2s;
+}
+.circulo-cerrar path { fill: none; stroke-width: 2.4; }
+/* Al pasar el mouse se llena y la x gira un cuarto de vuelta. */
+.boton-usuario:hover, .boton-usuario:focus-visible { border-color: var(--acento); }
+.boton-usuario:hover .circulo-cerrar,
+.boton-usuario:focus-visible .circulo-cerrar { fill: var(--acento); transform: rotate(90deg); }
+.boton-usuario:hover .circulo-cerrar path,
+.boton-usuario:focus-visible .circulo-cerrar path { stroke: #fff; }
+/* Mientras está apretado el botón ya es del color de acento. */
+.boton-usuario:active .circulo-cerrar { fill: #fff; stroke: #fff; }
+.boton-usuario:active .circulo-cerrar path { stroke: var(--acento); }
+@media (prefers-reduced-motion: reduce) { .circulo-cerrar { transition: none; } }
+
+/* Tema usa la luna de siempre; Actualizar, sus dos flechas en un círculo. */
+.icono-tema { display: inline-flex; align-items: center; justify-content: center; width: 1.22em; height: 1.22em; font-size: 1.15em; line-height: 1; transition: transform 0.25s ease; }
+#cambiar-tema:hover .icono-tema { transform: rotate(180deg); }
+.icono-actualizar { width: 1.4em; height: 1.4em; transition: transform 0.25s ease; }
+.icono-actualizar circle { fill: #3b88c3; }
+.icono-actualizar path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#actualizar-ahora:hover .icono-actualizar { transform: rotate(180deg); }
+/* Mientras trae los datos, gira. */
+#actualizar-ahora:disabled .icono-actualizar { animation: girar 0.9s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .icono-tema, .icono-actualizar { transition: none; }
+  #actualizar-ahora:disabled .icono-actualizar { animation: none; }
+}
+
+/* Avance por ubicación: los cuatro números caen siempre en la misma columna,
+   sin importar cuán largo sea el nombre o la lista de ubicaciones. */
+.tarjeta-operario summary { flex-wrap: nowrap; }
+.tarjeta-operario .resumen-operario { flex: 1; min-width: 0; }
+.tarjeta-operario .resumen-numerico {
+  display: grid;
+  grid-template-columns: repeat(4, 9rem);
+  gap: 0.5rem;
+  text-align: center;
+  flex-shrink: 0;
+}
+.tarjeta-operario .resumen-numerico .dato { align-items: center; }
+@media (max-width: 900px) {
+  .tarjeta-operario summary { flex-wrap: wrap; }
+  .tarjeta-operario .resumen-operario { flex-basis: 100%; }
+  .tarjeta-operario .resumen-numerico { grid-template-columns: repeat(4, 1fr); flex: 1; }
+}
+
+.resumen-filtro { margin: 0.6rem 0 0; font-weight: 600; }
+
+#vista-tablero .tabla-envoltorio { max-height: calc(100vh - 360px); }
+
+/* Por grupo: el detalle va abajo del título, a todo el ancho. */
+.fila-ubicacion-recuento[data-grupo] { display: block; }
+.fila-ubicacion-recuento[data-grupo] summary { display: flex; align-items: center; gap: 1rem; cursor: pointer; list-style: none; }
+.fila-ubicacion-recuento[data-grupo] summary::-webkit-details-marker { display: none; }
+.fila-ubicacion-recuento[data-grupo] .flecha-desplegar { margin-left: auto; }
+.fila-ubicacion-recuento[data-grupo][open] .flecha-desplegar { transform: rotate(180deg); }
+
+/* Columnas de recuento: un tono apenas distinto y un botón para plegarlas. */
+#tabla thead th.col-recuento { color: var(--acento); }
+.plegar-recuentos { margin-left: 0.4rem; padding: 0 0.4rem; line-height: 1.3; font-size: 0.85rem; }
+#tabla:not(.detalle-abierto) .col-detalle { display: none; }
+
+/* Quién recuenta cada cosa. */
+.ficha-operario {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  border: 1px solid var(--borde); border-radius: 999px;
+  padding: 0.15rem 0.3rem 0.15rem 0.7rem; margin-right: 0.2rem;
+}
+.ficha-operario button {
+  background: none; border: none; color: var(--acento); padding: 0 0.3rem; cursor: pointer;
+}
+#sumar-recuento { margin-right: 0.5rem; }
+
+/* Los tres títulos finales forman un solo botón, cada uno sobre su columna. */
+#tabla thead th.th-final { padding-inline: 0; }
+#tabla thead .th-final .plegar-recuentos {
+  width: 100%; margin: 0; padding: 0.55rem 0.7rem; font: inherit;
+  text-transform: inherit; letter-spacing: inherit; color: var(--texto);
+  border-radius: 0; border-inline-width: 0;
+}
+#tabla thead .primero .plegar-recuentos { border-left-width: 1px; border-radius: 5px 0 0 5px; }
+#tabla thead .ultimo .plegar-recuentos { border-right-width: 1px; border-radius: 0 5px 5px 0; }
+#tabla thead:has(.th-final .plegar-recuentos:hover) .th-final .plegar-recuentos { border-color: var(--acento); }
+#tabla thead:has(.th-final .plegar-recuentos:active) .th-final .plegar-recuentos {
+  background: var(--acento); border-color: var(--acento); color: #fff;
+}
+
+/* Ajuste: fuera de tolerancia y ya decidido. */
+.estado-ajuste { background: var(--gris-fondo); color: var(--acento); }
+
+/* Desplegables de casillas: la lista se desliza y los botones quedan a mano. */
+.multiple-lista {
+  display: flex; flex-direction: column; gap: 0.5rem;
+  max-height: 50vh; overflow-y: auto; white-space: nowrap;
+}
+.multiple-botones {
+  display: flex; gap: 0.5rem; justify-content: flex-end;
+  border-top: 1px solid var(--borde); padding-top: 0.6rem;
+}
+.multiple-botones button { margin: 0; }

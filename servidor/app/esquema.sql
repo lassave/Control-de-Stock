@@ -70,6 +70,9 @@ CREATE TABLE IF NOT EXISTS codigo_barras (
 );
 
 CREATE INDEX IF NOT EXISTS ix_codigo_barras_codigo ON codigo_barras(codigo);
+-- El tablero junta los códigos de cada artículo: sin este índice recorre la
+-- tabla entera una vez por fila.
+CREATE INDEX IF NOT EXISTS ix_codigo_barras_articulo ON codigo_barras(articulo_id);
 
 CREATE TABLE IF NOT EXISTS operario (
     id                INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -194,3 +197,9 @@ INSERT OR IGNORE INTO unidad (codigo, nombre, admite_decimales) VALUES
     ('LT',   'Litro',       1),
     ('ML',   'Mililitro',   1),
     ('MT',   'Metro',       1);
+
+-- Líneas que el responsable marcó para ajuste desde la pestaña Recuento.
+CREATE TABLE IF NOT EXISTS ajuste (
+    articulo_id  INTEGER PRIMARY KEY REFERENCES articulo(id),
+    fecha        TEXT NOT NULL
+);

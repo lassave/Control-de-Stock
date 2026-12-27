@@ -7,8 +7,11 @@ const estado = {
   proyecto: null,
   filtros: {
     texto: "", estado: "", grupo: "", ubicacion: "",
-    solo_errores_carga: false, solo_agregados: false,
+    solo_errores_carga: false, solo_agregados: false, solo_fuera_sector: false,
   },
+  // Detalle del conteo en el tablero: plegado se ve solo el final.
+  recuentosAbiertos: false,
+  recuentosMax: 0,
   // Separado de `filtros`: cada pestaña tiene sus propios controles, y
   // compartir un solo objeto haría que filtrar el tablero cambie en
   // silencio lo que exporta el reparto.
@@ -23,6 +26,15 @@ const estado = {
     // recuento, no al revés. Son ubicaciones, no SKU: cada una entra
     // entera, con todos sus SKU A RECONTAR.
     seleccionadas: new Set(),
+    // Lo mismo, cuando se elige por grupo.
+    vista: "ubicacion",
+    gruposSeleccionados: new Set(),
+    operarioPorGrupo: {},
+    sinContarPorGrupo: {},
+    itemsPorPasada: {},
+    // El recuento abierto más nuevo: a ese se le pueden sumar ubicaciones.
+    abierto: null,
+    ultimoDibujo: "",
     // Ubicación -> id de operario elegido en el selector de esa fila.
     operarioPorUbicacion: {},
     filas: [],
@@ -34,6 +46,7 @@ const ESTADOS = {
   "SIN CONTAR": "estado-sin-contar",
   "CONSOLIDADO": "estado-consolidado",
   "A RECONTAR": "estado-a-recontar",
+  "AJUSTE": "estado-ajuste",
 };
 
 const ESCAPES = {
@@ -41,6 +54,11 @@ const ESCAPES = {
 };
 
 const $ = (selector) => document.querySelector(selector);
+
+// Separa los valores de un filtro con varios elegidos (igual que el servidor).
+const SEPARADOR = "\x1f";
+
+const elegidosDe = (valor) => (valor ? valor.split(SEPARADOR) : []);
 
 // El maestro lo escribe el cliente, no nosotros. Una descripción como
 // «CAÑO 3/4 <PVC>» alcanza para que el navegador se coma la fila entera sin
@@ -80,6 +98,7 @@ function dibujarMetricas(resumen) {
     ["Contados", `${resumen.contados} / ${resumen.articulos}`, ""],
     ["Consolidados", resumen.consolidados, "verde"],
     ["A recontar", resumen.a_recontar, "alerta"],
+    ["Para ajuste", resumen.para_ajuste, "alerta"],
     ["Posible error de carga", resumen.posibles_errores_carga, ""],
     ["Agregados", resumen.altas_rapidas, ""],
   ];
@@ -90,9 +109,9 @@ function dibujarMetricas(resumen) {
     .join("");
 }
 
-// La descripción se corta en renglones de hasta 100 caracteres, sin partir
+// La descripción se corta en renglones de hasta 64 caracteres, sin partir
 // palabras, para que se lea entera. Solo cambia cómo se ve: el dato es el mismo.
-function enRenglones(texto, ancho = 100) {
+function enRenglones(texto, ancho = 64) {
   const renglones = [""];
   for (const palabra of String(texto ?? "").split(/\s+/).filter(Boolean)) {
     const actual = renglones[renglones.length - 1];
@@ -108,7 +127,7 @@ function dibujarFila(fila) {
   const clase = ESTADOS[fila.estado] || "";
   // El borde lateral se ve escaneando la tabla con la mirada; el chip de
   // estado solo no alcanza en una tabla larga.
-  const claseFila = fila.estado === "A RECONTAR" ? "fila-alerta"
+  const claseFila = ["A RECONTAR", "AJUSTE"].includes(fila.estado) ? "fila-alerta"
     : fila.estado === "CONSOLIDADO" ? "fila-ok" : "";
   const marca = fila.posible_error_carga
     ? `<span class="marca" title="Revisar antes de recontar: ` +
@@ -126,7 +145,12 @@ function dibujarFila(fila) {
       `artículo: dos personas lo contaron sin enterarse y el total es la suma. ` +
       `Si es un error, corregilo desde el celular.">⚑ contado ${esc(fila.conteos_vigentes)} veces</span>`
     : "";
-  const fecha = (fila.fecha || "").replace("T", " ").replace("Z", "");
+  // Día/mes/año en la hora de esta PC: el servidor manda la hora universal y,
+  // sin convertirla, un conteo de la noche aparecería con el día siguiente.
+  const fecha = fila.fecha
+    ? new Date(fila.fecha).toLocaleDateString("es-AR",
+      { day: "2-digit", month: "2-digit", year: "numeric" })
+    : "";
 
   const descripcion = enRenglones(fila.descripcion);
   const agregado = fila.origen === "alta_rapida"
@@ -136,27 +160,60 @@ function dibujarFila(fila) {
   return `
     <tr${claseFila ? ` class="${claseFila}"` : ""}>
       <td class="num">${esc(fila.id_orden)}</td>
-      <td data-col="tipo">${esc(fila.tipo)}</td>
-      <td data-col="material">${esc(fila.material)}</td>
       <td class="sku">${esc(fila.sku)} ${agregado}</td>
       <td data-col="codigos_de_barra">${esc(fila.codigos_de_barra)}</td>
       <td class="descripcion">${descripcion}</td>
       <td data-col="grupo">${esc(fila.grupo)}</td>
       <td data-col="ubicacion" class="centrada">${esc(fila.ubicacion)}</td>
-      <td>${esc(fila.ubicacion_real)}</td>
       <td class="centrada contado-por">${contadoPor}</td>
       <td>${esc(fila.unidad)}</td>
       <td class="num centrada">${esc(milesimasATexto(fila.stock_sistema))}</td>
+      <td class="num centrada col-detalle">${esc(milesimasATexto(fila.conteo_inicial))}</td>
+      <td class="num centrada col-detalle">${esc(milesimasATexto(fila.dif_inicial))}</td>
+      <td class="centrada col-detalle">${esc(fila.observaciones_iniciales)}</td>
+      ${celdasDeRecuento(fila)}
       <td class="num centrada">${esc(milesimasATexto(fila.ultimo_conteo))}</td>
       <td class="num centrada">${esc(milesimasATexto(fila.dif))}</td>
+      <td class="centrada">${esc(fila.observaciones_finales)}</td>
       <td class="centrada">
         <span class="estado ${clase}">${esc(fila.estado)}</span>
-        ${marca} ${variasVeces}
       </td>
-      <td>${fueraDeSector}</td>
       <td>${esc(fecha)}</td>
-      <td>${esc(fila.observaciones)}</td>
+      <td>${esc(fila.ubicacion_real)}</td>
+      <td>${fueraDeSector}</td>
+      <td class="centrada">${marca} ${variasVeces}</td>
+      <td data-col="tipo">${esc(fila.tipo)}</td>
+      <td data-col="material">${esc(fila.material)}</td>
     </tr>`;
+}
+
+function dibujarEncabezadoDeRecuentos() {
+  document.querySelectorAll("#tabla th.col-recuento").forEach((th) => th.remove());
+  const titulos = Array.from({ length: estado.recuentosMax }, (_, i) =>
+    `<th class="col-recuento col-detalle centrada">${i + 1}°<br>recuento</th>` +
+    `<th class="col-recuento col-detalle centrada">Dif<br>recuento</th>` +
+    `<th class="col-recuento col-detalle centrada">Observaciones<br>recuento</th>`);
+  $("#th-obs").insertAdjacentHTML("afterend", titulos.join(""));
+}
+
+function celdasDeRecuento(fila) {
+  return Array.from({ length: estado.recuentosMax }, (_, i) => {
+    const r = fila.recuentos[i];
+    return `<td class="num centrada col-detalle">${r ? esc(milesimasATexto(r.cantidad)) : ""}</td>` +
+      `<td class="num centrada col-detalle">${r ? esc(milesimasATexto(r.dif)) : ""}</td>` +
+      `<td class="centrada col-detalle">${r ? esc(r.observaciones) : ""}</td>`;
+  }).join("");
+}
+
+/** Conteo, recuentos y sus diferencias van agrupados detrás del final. */
+function alternarDetalleDelConteo() {
+  estado.recuentosAbiertos = !estado.recuentosAbiertos;
+  const desplegado = estado.recuentosAbiertos;
+  $("#tabla").classList.toggle("detalle-abierto", desplegado);
+  document.querySelectorAll(".plegar-recuentos").forEach((boton) => {
+    boton.title = `${desplegado ? "Plegar" : "Desplegar"} el detalle del conteo`;
+    boton.setAttribute("aria-expanded", String(desplegado));
+  });
 }
 
 function dibujarFilas(filas) {
@@ -182,6 +239,68 @@ function completarOpciones(select, valores, rotuloTodos) {
   select.value = elegido;
 }
 
+/**
+ * Las casillas de grupos. Solo se rearman si cambió la lista, para no perder
+ * lo que se está tildando cuando entra el refresco automático.
+ */
+function completarGrupos(grupos) {
+  const lista = $("#filtro-grupo .multiple-lista");
+  const firma = grupos.join(SEPARADOR);
+  if (lista.dataset.firma === firma) return;
+  const tildados = new Set(
+    [...lista.querySelectorAll("input:checked")].map((casilla) => casilla.value));
+  lista.dataset.firma = firma;
+  lista.innerHTML = grupos.map((grupo) => {
+    const marcado = tildados.has(grupo) ? " checked" : "";
+    return `<label><input type="checkbox" value="${esc(grupo)}"${marcado}> ${esc(grupo)}</label>`;
+  }).join("");
+}
+
+/** El rótulo del botón de grupos dice qué se está filtrando. */
+function rotularGrupos() {
+  const elegidos = elegidosDe(estado.filtros.grupo);
+  $("#filtro-grupo summary").textContent = !elegidos.length ? "Todos los grupos"
+    : elegidos.length === 1 ? elegidos[0] : `Grupos (${elegidos.length})`;
+}
+
+/**
+ * Un desplegable de casillas con Aceptar y Cancelar. Lo tildado vale recién
+ * al aceptar; cerrarlo de cualquier otra forma vuelve a lo que había.
+ */
+function armarDesplegable(detalle, estaAplicada, alAceptar) {
+  const restaurar = () => {
+    detalle.querySelectorAll("input").forEach((casilla) => {
+      casilla.checked = estaAplicada(casilla);
+    });
+  };
+  const opciones = detalle.querySelector(".multiple-opciones");
+
+  detalle.addEventListener("toggle", () => {
+    if (!detalle.open) {
+      restaurar();
+      return;
+    }
+    // Posición fija: la barra de filtros se desliza al costado y la recortaría.
+    const caja = detalle.getBoundingClientRect();
+    opciones.style.top = `${caja.bottom + 4}px`;
+    opciones.style.left =
+      `${Math.max(8, Math.min(caja.left, window.innerWidth - opciones.offsetWidth - 8))}px`;
+  });
+  detalle.querySelector("[data-aceptar]").addEventListener("click", () => {
+    alAceptar([...detalle.querySelectorAll("input:checked")]);
+    detalle.open = false;
+  });
+  detalle.querySelector("[data-cancelar]").addEventListener("click", () => {
+    restaurar();
+    detalle.open = false;
+  });
+  document.addEventListener("click", (evento) => {
+    if (!detalle.contains(evento.target)) detalle.open = false;
+  });
+  window.addEventListener("resize", () => { detalle.open = false; });
+  window.addEventListener("scroll", () => { detalle.open = false; });
+}
+
 function parametrosDeFiltros() {
   return new URLSearchParams(estado.filtros).toString();
 }
@@ -199,6 +318,17 @@ function actualizarEnlacesDeExportacion() {
     `/api/proyectos/${proyectoId}/exportar/detalle?${parametros}`;
 }
 
+/** Cuántas líneas dejó el filtro, sobre el total. Sin filtros no se muestra. */
+function mostrarResumenDelFiltro(mostradas, total) {
+  const caja = $("#resumen-filtro");
+  caja.hidden = !Object.values(estado.filtros).some(Boolean);
+  if (caja.hidden) return;
+  const porcentaje = total ? (mostradas * 100) / total : 0;
+  const numero = (n) => n.toLocaleString("es-AR", { maximumFractionDigits: 1 });
+  caja.textContent =
+    `Mostrando ${numero(mostradas)} de ${numero(total)} líneas (${numero(porcentaje)} %)`;
+}
+
 async function refrescarTablero() {
   if (!estado.proyecto) return;
 
@@ -210,13 +340,16 @@ async function refrescarTablero() {
     `/api/proyectos/${proyectoId}/tablero?${parametrosDeFiltros()}`);
 
   dibujarMetricas(datos.resumen);
+  // Las columnas de recuento existen recién cuando se abre alguno.
+  estado.recuentosMax = datos.resumen.hay_recuento
+    ? Math.max(1, datos.resumen.recuentos_max) : 0;
+  dibujarEncabezadoDeRecuentos();
   dibujarFilas(datos.filas);
+  mostrarResumenDelFiltro(datos.filas.length, datos.resumen.articulos);
   mostrarColumnasConDatos(datos.columnas_con_datos || []);
   actualizarEnlacesDeExportacion();
 
-  completarOpciones($("#filtro-grupo"),
-    [...new Set(datos.filas.map((f) => f.grupo).filter(Boolean))].sort(),
-    "Todos los grupos");
+  completarGrupos(datos.grupos || []);
   completarOpciones($("#filtro-ubicacion"),
     [...new Set(datos.filas.map((f) => f.ubicacion).filter(Boolean))].sort(),
     "Todas las ubicaciones");
@@ -230,6 +363,14 @@ async function refrescarTablero() {
 // Una conexión lenta puede hacer que el ciclo siguiente arranque antes de que
 // termine el anterior: sin esta bandera las dos respuestas pelean por pintar.
 let refrescando = false;
+// Lo que pide la persona (filtrar, buscar) no se puede perder: si llega con
+// una carga en curso, se anota y se pide apenas esa termina.
+let pedidoPendiente = false;
+
+function pedirRefresco() {
+  if (refrescando) pedidoPendiente = true;
+  else refrescarSinRomper();
+}
 
 async function refrescarSinRomper() {
   if (refrescando) return;
@@ -238,12 +379,19 @@ async function refrescarSinRomper() {
     await refrescarTablero();
     await refrescarReparto();
     await refrescarRecuentosAbiertos();
+    if ($("#proyecto-actual").classList.contains("error")) {
+      $("#proyecto-actual").textContent = "";
+    }
     $("#proyecto-actual").classList.remove("error");
   } catch (error) {
     $("#proyecto-actual").classList.add("error");
     $("#proyecto-actual").textContent = `Sin conexión con el servidor (${error.message})`;
   } finally {
     refrescando = false;
+    if (pedidoPendiente) {
+      pedidoPendiente = false;
+      refrescarSinRomper();
+    }
   }
 }
 
@@ -442,6 +590,12 @@ function agruparRecuentoPorUbicacion(filas) {
 }
 
 /** Una fila del detalle de productos de una ubicación, dentro de su desplegable. */
+function dibujarCasillaAjuste(fila) {
+  const tildada = fila.marcado_ajuste ? " checked" : "";
+  return `<input type="checkbox" aria-label="Para ajuste"
+    data-ajuste="${esc(fila.id)}"${tildada}>`;
+}
+
 function dibujarProductoDeUbicacionRecuento(fila) {
   return `
     <tr>
@@ -450,6 +604,7 @@ function dibujarProductoDeUbicacionRecuento(fila) {
       <td class="num">${esc(milesimasATexto(fila.stock_sistema))}</td>
       <td class="num">${esc(milesimasATexto(fila.ultimo_conteo))}</td>
       <td class="num">${esc(milesimasATexto(fila.dif))}</td>
+      <td class="centrada">${dibujarCasillaAjuste(fila)}</td>
     </tr>`;
 }
 
@@ -490,6 +645,7 @@ function dibujarFilaUbicacionRecuento(ubicacion, filas, abiertas) {
             <th>SKU</th><th>Descripción</th>
             <th class="num">Sistema</th><th class="num">Último conteo</th>
             <th class="num">Dif.</th>
+            <th>Para ajuste</th>
           </tr>
         </thead>
         <tbody>${productos}</tbody>
@@ -511,12 +667,22 @@ async function refrescarRecuentoChecklist() {
   $("#tolerancia-min-abs").value = estado.proyecto.tolerancia_min_abs / 1000;
 
   const parametros = new URLSearchParams({
-    estado: "A RECONTAR", texto: estado.recuento.filtroTexto,
+    estado: "A RECONTAR" + SEPARADOR + "AJUSTE",
+    texto: estado.recuento.filtroTexto,
   }).toString();
   const datos = await pedir(`/api/proyectos/${estado.proyecto.id}/tablero?${parametros}`);
-  estado.recuento.filas = datos.filas;
+  await refrescarRecuentosAbiertos();
+  const pendientes = new Set(
+    Object.values(estado.recuento.itemsPorPasada).flat()
+      .filter((item) => !item.contado).map((item) => item.id),
+  );
+  estado.recuento.filas = datos.filas.filter((fila) => !pendientes.has(fila.id));
 
-  const porUbicacion = agruparRecuentoPorUbicacion(datos.filas);
+  const avance = await pedir(`/api/proyectos/${estado.proyecto.id}/reparto/grupos`);
+  estado.recuento.sinContarPorGrupo =
+    Object.fromEntries(avance.grupos.map((g) => [g.grupo, g.sin_contar]));
+
+  const porUbicacion = agruparRecuentoPorUbicacion(estado.recuento.filas);
   const ubicaciones = Object.keys(porUbicacion).sort();
 
   // Por data-ubicacion, no por posición: reordenar alfabéticamente en cada
@@ -529,6 +695,86 @@ async function refrescarRecuentoChecklist() {
   $("#recuento-ubicaciones").innerHTML = ubicaciones
     .map((ubicacion) => dibujarFilaUbicacionRecuento(ubicacion, porUbicacion[ubicacion], abiertas))
     .join("") || "<p>No hay ninguna ubicación con SKU fuera de tolerancia.</p>";
+  dibujarGruposDeRecuento(estado.recuento.filas);
+}
+
+/** Lo mismo que hay para recontar, juntado por grupo del maestro. */
+function dibujarGruposDeRecuento(filas) {
+  const porGrupo = {};
+  filas.forEach((fila) => {
+    const grupo = fila.grupo || "Sin grupo";
+    (porGrupo[grupo] = porGrupo[grupo] || []).push(fila);
+  });
+  const abiertos = new Set(
+    [...document.querySelectorAll("#recuento-grupos details[open]")]
+      .map((detalle) => detalle.dataset.grupo),
+  );
+
+  $("#recuento-grupos").innerHTML = Object.keys(porGrupo).sort().map((grupo) => {
+    const productos = [...porGrupo[grupo]]
+      .sort((a, b) => String(a.ubicacion).localeCompare(String(b.ubicacion)))
+      .map((fila) => `
+        <tr>
+          <td>${esc(fila.ubicacion)}</td>
+          <td>${esc(fila.sku)}</td>
+          <td>${esc(fila.descripcion)}</td>
+          <td class="num">${esc(milesimasATexto(fila.stock_sistema))}</td>
+          <td class="num">${esc(milesimasATexto(fila.ultimo_conteo))}</td>
+          <td class="num">${esc(milesimasATexto(fila.dif))}</td>
+          <td class="centrada">${dibujarCasillaAjuste(fila)}</td>
+        </tr>`).join("");
+    const abierto = abiertos.has(grupo) ? " open" : "";
+    // Un grupo a medio contar se ve, pero no se puede mandar a recuento.
+    const faltan = estado.recuento.sinContarPorGrupo[grupo] || 0;
+    if (faltan) estado.recuento.gruposSeleccionados.delete(grupo);
+    const marcada = estado.recuento.gruposSeleccionados.has(grupo) ? " checked" : "";
+    const elegido = estado.recuento.operarioPorGrupo[grupo] || "";
+    const opciones = (estado.operarios || []).map((o) => `
+      <option value="${esc(o.id)}"${String(o.id) === String(elegido) ? " selected" : ""}>${esc(o.nombre)}</option>`)
+      .join("");
+    const aviso = faltan ? ` — faltan contar ${esc(faltan)}` : "";
+    const ubicaciones = new Set(porGrupo[grupo].map((f) => f.ubicacion).filter(Boolean));
+    return `
+      <details class="fila-ubicacion-recuento" data-grupo="${esc(grupo)}"${abierto}>
+        <summary>
+          <label class="casilla">
+            <input type="checkbox" data-recuento-grupo="${esc(grupo)}"${marcada}${faltan ? " disabled" : ""}>
+            <strong>${esc(grupo)}</strong>
+          </label>
+          <span>${esc(porGrupo[grupo].length)} SKU en ${esc(ubicaciones.size)} ubicaciones${aviso}</span>
+          <select data-recuento-operario-grupo="${esc(grupo)}"${faltan ? " disabled" : ""}>
+            <option value="">Sin asignar todavía</option>
+            ${opciones}
+          </select>
+          <span class="flecha-desplegar" aria-hidden="true">▾</span>
+        </summary>
+        <table class="detalle-operario">
+          <thead>
+            <tr>
+              <th>Ubicación</th><th>SKU</th><th>Descripción</th>
+              <th class="num">Sistema</th><th class="num">Último conteo</th>
+              <th class="num">Dif.</th>
+              <th>Para ajuste</th>
+            </tr>
+          </thead>
+          <tbody>${productos}</tbody>
+        </table>
+      </details>`;
+  }).join("") || "<p>No hay ningún SKU fuera de tolerancia.</p>";
+}
+
+/** Cambia entre elegir qué recontar por ubicación o por grupo. */
+function mostrarVistaRecuento(nombre) {
+  estado.recuento.vista = nombre;
+  localStorage.setItem("vista-recuento", nombre);
+  const porGrupo = nombre === "grupo";
+  $("#recuento-ubicaciones").classList.toggle("oculta", porGrupo);
+  $("#recuento-grupos").classList.toggle("oculta", !porGrupo);
+  $("#abrir-recuento").textContent =
+    `Abrir recuento con ${porGrupo ? "los grupos marcados" : "las ubicaciones marcadas"}`;
+  document.querySelectorAll("#recuento-criterio [data-vista-recuento]")
+    .forEach((b) => b.classList.toggle("activa", b.dataset.vistaRecuento === nombre));
+  refrescarRecuentosAbiertos();
 }
 
 /**
@@ -540,30 +786,53 @@ async function refrescarRecuentoChecklist() {
  * quedó elegido en dos ubicaciones, hace falta un solo pedido con las dos
  * juntas — dos pedidos separados harían que el segundo borre al primero.
  */
-async function abrirRecuento() {
+async function abrirRecuento(sumarA) {
   if (!estado.proyecto) return;
-  const ubicaciones = [...estado.recuento.seleccionadas];
-  if (!ubicaciones.length) {
-    alert("Marcá al menos una ubicación para recontar.");
+  // Se abre con lo marcado en la vista que se está mirando.
+  const porGrupo = estado.recuento.vista === "grupo";
+  const marcadas = [...(porGrupo
+    ? estado.recuento.gruposSeleccionados : estado.recuento.seleccionadas)];
+  const operarioElegido = porGrupo
+    ? estado.recuento.operarioPorGrupo : estado.recuento.operarioPorUbicacion;
+  const claveDe = (fila) => (porGrupo ? fila.grupo || "Sin grupo" : fila.ubicacion);
+  if (!marcadas.length) {
+    alert(`Marcá al menos ${porGrupo ? "un grupo" : "una ubicación"} para recontar.`);
     return;
   }
 
-  const articulo_ids = estado.recuento.filas
-    .filter((fila) => ubicaciones.includes(fila.ubicacion))
-    .map((fila) => fila.id);
+  const elegidas = estado.recuento.filas.filter(
+    (fila) => marcadas.includes(claveDe(fila)) && !fila.marcado_ajuste);
+  const articulo_ids = elegidas.map((fila) => fila.id);
+  if (!articulo_ids.length) {
+    alert("Lo marcado ya está designado para ajuste: no queda nada para recontar.");
+    return;
+  }
 
   try {
-    const recuento = await pedir(`/api/proyectos/${estado.proyecto.id}/pasadas`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ articulo_ids }),
-    });
+    // Con `sumarA` se agrega a un recuento abierto; sin él, se abre otro.
+    let recuento = { id: sumarA };
+    if (sumarA) {
+      await pedir(`/api/proyectos/${estado.proyecto.id}/pasadas/${sumarA}/articulos`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ articulo_ids }),
+      });
+    } else {
+      recuento = await pedir(`/api/proyectos/${estado.proyecto.id}/pasadas`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ articulo_ids }),
+      });
+    }
 
+    // El reparto se guarda siempre por ubicación: las de un grupo son las de
+    // sus artículos a recontar.
     const porOperario = {};
-    ubicaciones.forEach((ubicacion) => {
-      const operarioId = estado.recuento.operarioPorUbicacion[ubicacion];
-      if (!operarioId) return;
-      (porOperario[operarioId] = porOperario[operarioId] || []).push(ubicacion);
+    elegidas.forEach((fila) => {
+      const operarioId = operarioElegido[claveDe(fila)];
+      if (!operarioId || !fila.ubicacion) return;
+      const suyas = (porOperario[operarioId] = porOperario[operarioId] || []);
+      if (!suyas.includes(fila.ubicacion)) suyas.push(fila.ubicacion);
     });
 
     const fallos = [];
@@ -574,7 +843,13 @@ async function abrirRecuento() {
           {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ ubicaciones: ubicacionesDeEse, pasada_id: recuento.id }),
+            // El pedido reemplaza todo lo suyo: van también las que ya tenía.
+            body: JSON.stringify({
+              ubicaciones: [...new Set([
+                ...ubicacionesEnRecuento(recuento.id, operarioId), ...ubicacionesDeEse,
+              ])],
+              pasada_id: recuento.id,
+            }),
           },
         );
       } catch (error) {
@@ -584,6 +859,8 @@ async function abrirRecuento() {
 
     estado.recuento.seleccionadas = new Set();
     estado.recuento.operarioPorUbicacion = {};
+    estado.recuento.gruposSeleccionados = new Set();
+    estado.recuento.operarioPorGrupo = {};
     await refrescarRecuentoChecklist();
     await refrescarRecuentosAbiertos();
 
@@ -593,35 +870,130 @@ async function abrirRecuento() {
   }
 }
 
-function dibujarFilaAvanceRecuento(item) {
+function dibujarFilaAvanceRecuento(item, pasadaId) {
+  const operario = (estado.operarios || []).find((o) => o.nombre === item.operario);
+  const quitar = operario && item.ubicaciones.length
+    ? `<button class="secundario boton-quitar" type="button"
+         data-recuento-quitar="${esc(operario.id)}"
+         data-recuento-pasada="${esc(pasadaId)}">Quitar</button>`
+    : "";
   return `
     <tr>
       <td>${esc(item.operario)}</td>
-      <td>${item.ubicaciones.map((u) => esc(u)).join(", ")}</td>
+      <td>${esc(dondeCuenta(item.ubicaciones, pasadaId))}</td>
       <td class="num">${esc(item.total)}</td>
       <td class="num">${esc(item.contados)}</td>
       <td class="num">${esc(item.sin_contar)}</td>
       <td class="num">${esc(item.avance_pct)}%</td>
+      <td>${quitar}</td>
     </tr>`;
 }
 
-/** Un botón "Sectores" por operario activo, para asignarlo a este recuento. */
-function dibujarOperarioDeRecuento(operario, pasadaId) {
-  return `
-    <span class="operario-recuento">
-      ${esc(operario.nombre)}
-      <button class="secundario" type="button"
-              data-recuento-sectores="${esc(operario.id)}"
-              data-recuento-pasada="${esc(pasadaId)}">
-        Sectores
-      </button>
-    </span>`;
+/** Lo que tiene un operario en un recuento, en ubicaciones o en grupos. */
+function dondeCuenta(ubicaciones, pasadaId) {
+  if (estado.recuento.vista !== "grupo") return ubicaciones.join(", ");
+  const suyas = new Set(ubicaciones);
+  const items = estado.recuento.itemsPorPasada[pasadaId] || [];
+  const grupos = [...new Set(items
+    .filter((item) => suyas.has(item.ubicacion)).map(claveDeReparto))];
+  return grupos.sort().map((grupo) => {
+    const entero = ubicacionesDeClave(pasadaId, grupo).every((u) => suyas.has(u));
+    return entero ? grupo : `${grupo} (una parte)`;
+  }).join(", ");
+}
+
+function claveDeReparto(item) {
+  return estado.recuento.vista === "grupo"
+    ? item.grupo || "Sin grupo" : item.ubicacion || "Sin ubicación";
+}
+
+function ubicacionesDeClave(pasadaId, clave) {
+  return [...new Set((estado.recuento.itemsPorPasada[pasadaId] || [])
+    .filter((item) => claveDeReparto(item) === clave && item.ubicacion)
+    .map((item) => item.ubicacion))];
+}
+
+function ubicacionesEnRecuento(pasadaId, operarioId) {
+  const quien = (estado.operarios || []).find((o) => String(o.id) === String(operarioId));
+  const avance = (estado.recuento.avancePorPasada[pasadaId] || [])
+    .find((item) => quien && item.operario === quien.nombre);
+  return avance ? avance.ubicaciones : [];
+}
+
+/**
+ * Quién recuenta cada ubicación o grupo. Se puede sumar gente en cualquier
+ * momento: dos operarios en lo mismo es válido.
+ */
+function dibujarRepartoDelRecuento(pasadaId) {
+  const porClave = {};
+  (estado.recuento.itemsPorPasada[pasadaId] || []).forEach((item) => {
+    const clave = claveDeReparto(item);
+    (porClave[clave] = porClave[clave] || []).push(item);
+  });
+
+  return Object.keys(porClave).sort().map((clave) => {
+    const lista = porClave[clave];
+    const contados = lista.filter((item) => item.contado).length;
+    const lugares = ubicacionesDeClave(pasadaId, clave);
+    const fichas = [];
+    const libres = [];
+    (estado.operarios || []).forEach((o) => {
+      const suyas = ubicacionesEnRecuento(pasadaId, o.id);
+      const cuantas = lugares.filter((u) => suyas.includes(u)).length;
+      if (cuantas < lugares.length) {
+        libres.push(`<option value="${esc(o.id)}">${esc(o.nombre)}</option>`);
+      }
+      if (!cuantas) return;
+      const parte = cuantas < lugares.length ? " (una parte)" : "";
+      fichas.push(`<span class="ficha-operario">${esc(o.nombre)}${parte}
+        <button type="button" aria-label="Sacar" data-reparto-sacar="${esc(o.id)}"
+          data-reparto-clave="${esc(clave)}" data-recuento-pasada="${esc(pasadaId)}">✕</button></span>`);
+    });
+    const sumar = lugares.length
+      ? `<select data-reparto-sumar="${esc(clave)}" data-recuento-pasada="${esc(pasadaId)}">
+           <option value="">+ Sumar operario</option>${libres.join("")}
+         </select>`
+      : "";
+    return `
+      <tr>
+        <td>${esc(clave)}</td>
+        <td class="num">${esc(contados)} de ${esc(lista.length)}</td>
+        <td>${fichas.join(" ")} ${sumar}</td>
+      </tr>`;
+  }).join("");
+}
+
+async function guardarRepartoDeRecuento(operarioId, pasadaId, ubicaciones) {
+  try {
+    await pedir(
+      `/api/proyectos/${estado.proyecto.id}/operarios/${operarioId}/asignacion`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ubicaciones, pasada_id: pasadaId }),
+      },
+    );
+  } catch (error) {
+    alert(error.message);
+  }
+  estado.recuento.ultimoDibujo = "";
+  await refrescarRecuentosAbiertos();
 }
 
 function dibujarTarjetaRecuento(pasada, avance) {
-  const operarios = (estado.operarios || [])
-    .map((o) => dibujarOperarioDeRecuento(o, pasada.id)).join("");
-  const filasAvance = avance.map(dibujarFilaAvanceRecuento).join("");
+  const porGrupo = estado.recuento.vista === "grupo";
+  const tituloDelReparto = porGrupo ? "Grupo" : "Ubicación";
+  const tituloDelDonde = porGrupo ? "Grupos" : "Ubicaciones";
+  // Van todos los operarios, tengan o no algo de este recuento.
+  const conAvance = new Set(avance.map((item) => item.operario));
+  const sinAsignar = (estado.operarios || [])
+    .filter((o) => !conAvance.has(o.nombre))
+    .map((o) => ({
+      operario: o.nombre, ubicaciones: [], total: 0, contados: 0,
+      sin_contar: 0, avance_pct: 0,
+    }));
+  const filasAvance = [...avance, ...sinAsignar]
+    .map((item) => dibujarFilaAvanceRecuento(item, pasada.id)).join("");
 
   return `
     <div class="tarjeta-recuento">
@@ -631,16 +1003,24 @@ function dibujarTarjetaRecuento(pasada, avance) {
           Borrar
         </button>
       </div>
-      <div class="operarios-del-recuento">${operarios}</div>
       <table class="detalle-operario">
         <thead>
           <tr>
-            <th>Operario</th><th>Ubicaciones</th>
-            <th class="num">Asignado</th><th class="num">Contado</th>
-            <th class="num">Sin contar</th><th class="num">% avance</th>
+            <th>${tituloDelReparto}</th>
+            <th class="num">Recontados</th><th>Quién lo cuenta</th>
           </tr>
         </thead>
-        <tbody>${filasAvance || '<tr><td colspan="6">Todavía nadie tiene esto asignado.</td></tr>'}</tbody>
+        <tbody>${dibujarRepartoDelRecuento(pasada.id)}</tbody>
+      </table>
+      <table class="detalle-operario">
+        <thead>
+          <tr>
+            <th>Operario</th><th>${tituloDelDonde}</th>
+            <th class="num">Asignado</th><th class="num">Contado</th>
+            <th class="num">Sin contar</th><th class="num">% avance</th><th></th>
+          </tr>
+        </thead>
+        <tbody>${filasAvance || '<tr><td colspan="7">No hay operarios cargados.</td></tr>'}</tbody>
       </table>
     </div>`;
 }
@@ -663,11 +1043,64 @@ async function refrescarRecuentosAbiertos() {
     const avance = await pedir(
       `/api/proyectos/${estado.proyecto.id}/pasadas/${pasada.id}/avance`);
     estado.recuento.avancePorPasada[pasada.id] = avance;
+    estado.recuento.itemsPorPasada[pasada.id] = await pedir(
+      `/api/proyectos/${estado.proyecto.id}/pasadas/${pasada.id}/articulos`);
     tarjetas.push(dibujarTarjetaRecuento(pasada, avance));
   }
+  // Los recuentos borrados dejan de contar.
+  Object.keys(estado.recuento.itemsPorPasada).forEach((id) => {
+    if (!recuentos.some((p) => String(p.id) === id)) delete estado.recuento.itemsPorPasada[id];
+  });
 
-  $("#recuentos-abiertos").innerHTML = tarjetas.join("")
-    || "<p>Ningún recuento abierto todavía.</p>";
+  const ultimo = recuentos[recuentos.length - 1];
+  estado.recuento.abierto = ultimo ? ultimo.id : null;
+  $("#sumar-recuento").classList.toggle("oculta", !ultimo);
+  if (ultimo) $("#sumar-recuento").textContent = `Sumar lo marcado al ${ultimo.etiqueta}`;
+
+  const dibujo = tarjetas.join("") || "<p>Ningún recuento abierto todavía.</p>";
+  if (dibujo !== estado.recuento.ultimoDibujo) {
+    estado.recuento.ultimoDibujo = dibujo;
+    $("#recuentos-abiertos").innerHTML = dibujo;
+  }
+}
+
+/** Saca a un operario de un recuento: su celular vuelve al conteo general. */
+async function quitarDelRecuento(operarioId, pasadaId) {
+  const operario = estado.operarios.find((o) => String(o.id) === String(operarioId));
+  if (!confirm(`¿Sacar a ${operario ? operario.nombre : "este operario"} del recuento?`)) return;
+  try {
+    await pedir(
+      `/api/proyectos/${estado.proyecto.id}/operarios/${operarioId}/asignacion`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ubicaciones: [], pasada_id: pasadaId }),
+      },
+    );
+    await refrescarRecuentosAbiertos();
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+async function marcarParaAjuste(casilla) {
+  const articuloId = Number(casilla.dataset.ajuste);
+  const marcado = casilla.checked;
+  try {
+    await pedir(`/api/proyectos/${estado.proyecto.id}/ajuste/${articuloId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ marcado }),
+    });
+    // La misma línea está en las dos vistas: se actualizan juntas.
+    const fila = estado.recuento.filas.find((f) => f.id === articuloId);
+    if (fila) fila.marcado_ajuste = marcado;
+    document.querySelectorAll(`[data-ajuste="${articuloId}"]`)
+      .forEach((otra) => { otra.checked = marcado; });
+  } catch (error) {
+    casilla.checked = !marcado;
+    alert(error.message);
+  }
 }
 
 /**
@@ -706,9 +1139,11 @@ async function cargarProyectos() {
   estado.proyecto = abierta ? await pedir(`/api/proyectos/${abierta.id}`) : null;
 
   $("#proyecto-actual").classList.remove("error");
-  $("#proyecto-actual").textContent = estado.proyecto
-    ? `Proyecto: ${estado.proyecto.nombre}`
-    : "Sin proyecto abierto";
+  // El nombre va junto al título; a la derecha quedan solo los avisos.
+  $("#titulo-proyecto").textContent = estado.proyecto
+    ? ` - Proyecto ${estado.proyecto.nombre.replace(/^proyecto\s+/i, "")}`
+    : "";
+  $("#proyecto-actual").textContent = estado.proyecto ? "" : "Sin proyecto abierto";
 
   $("#lista-proyectos").innerHTML = proyectos.map(dibujarProyecto).join("")
     || "<li>Todavía no hay proyectos.</li>";
@@ -1377,10 +1812,12 @@ function conectarEventos() {
   $("#actualizar-ahora").addEventListener("click", async () => {
     const boton = $("#actualizar-ahora");
     boton.disabled = true;
-    boton.textContent = "🔄 Actualizando...";
+    $("#texto-actualizar").textContent = "Actualizando...";
+    // Con una carga en curso se espera, para traer datos de este momento.
+    while (refrescando) await new Promise((seguir) => setTimeout(seguir, 100));
     await refrescarSinRomper();
     boton.disabled = false;
-    boton.textContent = "🔄 Actualizar";
+    $("#texto-actualizar").textContent = "Actualizar";
   });
 
   document.querySelectorAll(".pestanas button").forEach((boton) => {
@@ -1411,40 +1848,67 @@ function conectarEventos() {
     boton.addEventListener("click", () => mostrarSubvistaConfiguracion(boton.dataset.subvista));
   });
 
+  // Se espera a que termine de escribir: pedir todo con cada letra es lento.
+  let esperaBusqueda;
+  document.querySelectorAll(".plegar-recuentos")
+    .forEach((boton) => boton.addEventListener("click", alternarDetalleDelConteo));
+
   $("#filtro-texto").addEventListener("input", (evento) => {
     estado.filtros.texto = evento.target.value;
-    refrescarSinRomper();
+    clearTimeout(esperaBusqueda);
+    esperaBusqueda = setTimeout(pedirRefresco, 300);
   });
 
-  ["estado", "grupo", "ubicacion"].forEach((campo) => {
+  ["estado", "ubicacion"].forEach((campo) => {
     $(`#filtro-${campo}`).addEventListener("change", (evento) => {
       estado.filtros[campo] = evento.target.value;
-      refrescarSinRomper();
+      pedirRefresco();
     });
   });
 
-  $("#filtro-errores-carga").addEventListener("change", (evento) => {
-    estado.filtros.solo_errores_carga = evento.target.checked;
-    refrescarSinRomper();
-  });
+  const MARCAS = {
+    "filtro-errores-carga": "solo_errores_carga",
+    "filtro-agregados": "solo_agregados",
+    "filtro-fuera-sector": "solo_fuera_sector",
+  };
+  const marcas = $("#filtro-marcas");
+  const contarMarcas = () => {
+    const cuantas = Object.values(MARCAS).filter((campo) => estado.filtros[campo]).length;
+    marcas.querySelector("summary").textContent =
+      cuantas ? `Más filtros (${cuantas})` : "Más filtros";
+  };
+  armarDesplegable(marcas, (casilla) => Boolean(estado.filtros[MARCAS[casilla.id]]),
+    (tildadas) => {
+      const ids = tildadas.map((casilla) => casilla.id);
+      Object.entries(MARCAS).forEach(([id, campo]) => {
+        estado.filtros[campo] = ids.includes(id);
+      });
+      contarMarcas();
+      pedirRefresco();
+    });
 
-  $("#filtro-agregados").addEventListener("change", (evento) => {
-    estado.filtros.solo_agregados = evento.target.checked;
-    refrescarSinRomper();
-  });
+  armarDesplegable($("#filtro-grupo"),
+    (casilla) => elegidosDe(estado.filtros.grupo).includes(casilla.value),
+    (tildadas) => {
+      estado.filtros.grupo = tildadas.map((casilla) => casilla.value).join(SEPARADOR);
+      rotularGrupos();
+      pedirRefresco();
+    });
 
   $("#limpiar-filtros").addEventListener("click", () => {
     estado.filtros = {
       texto: "", estado: "", grupo: "", ubicacion: "",
-      solo_errores_carga: false, solo_agregados: false,
+      solo_errores_carga: false, solo_agregados: false, solo_fuera_sector: false,
     };
     $("#filtro-texto").value = "";
-    $("#filtro-errores-carga").checked = false;
-    $("#filtro-agregados").checked = false;
-    ["estado", "grupo", "ubicacion"].forEach((campo) => {
+    document.querySelectorAll("#filtro-marcas input, #filtro-grupo input")
+      .forEach((casilla) => { casilla.checked = false; });
+    contarMarcas();
+    rotularGrupos();
+    ["estado", "ubicacion"].forEach((campo) => {
       $(`#filtro-${campo}`).value = "";
     });
-    refrescarSinRomper();
+    pedirRefresco();
   });
 
   $("#reparto-filtro-texto").addEventListener("input", (evento) => {
@@ -1513,33 +1977,76 @@ function conectarEventos() {
     }
   });
 
+  $("#vista-recuento").addEventListener("change", (evento) => {
+    if (evento.target.dataset.ajuste) marcarParaAjuste(evento.target);
+  });
+
+  $("#recuento-grupos").addEventListener("change", (evento) => {
+    const casilla = evento.target.dataset.recuentoGrupo;
+    if (casilla) {
+      if (evento.target.checked) estado.recuento.gruposSeleccionados.add(casilla);
+      else estado.recuento.gruposSeleccionados.delete(casilla);
+      return;
+    }
+    const selector = evento.target.dataset.recuentoOperarioGrupo;
+    if (selector) estado.recuento.operarioPorGrupo[selector] = evento.target.value;
+  });
+
   $("#recuento-seleccionar-todos").addEventListener("click", () => {
+    if (estado.recuento.vista === "grupo") {
+      // Los que están a medio contar se descartan al redibujar.
+      estado.recuento.filas.forEach((fila) =>
+        estado.recuento.gruposSeleccionados.add(fila.grupo || "Sin grupo"));
+      refrescarRecuentoChecklist();
+      return;
+    }
     Object.keys(agruparRecuentoPorUbicacion(estado.recuento.filas))
       .forEach((ubicacion) => estado.recuento.seleccionadas.add(ubicacion));
     refrescarRecuentoChecklist();
   });
 
   $("#recuento-deseleccionar-todos").addEventListener("click", () => {
-    estado.recuento.seleccionadas.clear();
+    if (estado.recuento.vista === "grupo") estado.recuento.gruposSeleccionados.clear();
+    else estado.recuento.seleccionadas.clear();
     refrescarRecuentoChecklist();
   });
 
-  $("#abrir-recuento").addEventListener("click", abrirRecuento);
+  $("#abrir-recuento").addEventListener("click", () => abrirRecuento());
+  $("#sumar-recuento").addEventListener("click",
+    () => abrirRecuento(estado.recuento.abierto));
+
+  $("#recuentos-abiertos").addEventListener("change", (evento) => {
+    const clave = evento.target.dataset.repartoSumar;
+    const operarioId = evento.target.value;
+    if (!clave || !operarioId) return;
+    const pasadaId = Number(evento.target.dataset.recuentoPasada);
+    guardarRepartoDeRecuento(operarioId, pasadaId, [...new Set([
+      ...ubicacionesEnRecuento(pasadaId, operarioId),
+      ...ubicacionesDeClave(pasadaId, clave),
+    ])]);
+  });
+
+  $("#recuentos-abiertos").addEventListener("click", (evento) => {
+    const operarioId = evento.target.dataset.repartoSacar;
+    if (!operarioId) return;
+    const pasadaId = Number(evento.target.dataset.recuentoPasada);
+    const fuera = ubicacionesDeClave(pasadaId, evento.target.dataset.repartoClave);
+    guardarRepartoDeRecuento(operarioId, pasadaId,
+      ubicacionesEnRecuento(pasadaId, operarioId).filter((u) => !fuera.includes(u)));
+  });
+
+  document.querySelectorAll("#recuento-criterio [data-vista-recuento]").forEach((boton) => {
+    boton.addEventListener("click", () => mostrarVistaRecuento(boton.dataset.vistaRecuento));
+  });
+  if (localStorage.getItem("vista-recuento") === "grupo") mostrarVistaRecuento("grupo");
 
   $("#recuentos-abiertos").addEventListener("click", (evento) => {
     const pasadaABorrar = evento.target.dataset.recuentoBorrar;
-    if (pasadaABorrar) {
-      borrarRecuento(Number(pasadaABorrar));
-      return;
+    if (pasadaABorrar) borrarRecuento(Number(pasadaABorrar));
+    const operarioAQuitar = evento.target.dataset.recuentoQuitar;
+    if (operarioAQuitar) {
+      quitarDelRecuento(operarioAQuitar, Number(evento.target.dataset.recuentoPasada));
     }
-
-    const operarioId = evento.target.dataset.recuentoSectores;
-    if (!operarioId) return;
-    const pasadaId = Number(evento.target.dataset.recuentoPasada);
-    const operario = estado.operarios.find((o) => String(o.id) === String(operarioId));
-    const avance = (estado.recuento.avancePorPasada[pasadaId] || [])
-      .find((item) => operario && item.operario === operario.nombre);
-    abrirSectores(operarioId, pasadaId, avance ? avance.ubicaciones : []);
   });
 
   $("#archivo").addEventListener("change", (evento) => {

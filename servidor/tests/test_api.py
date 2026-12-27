@@ -1680,3 +1680,131 @@ def test_restaurar_rechaza_un_archivo_que_no_es_una_base(cliente, tmp_path, monk
 
     assert respuesta.status_code == 400
     assert not pendiente.exists()
+
+
+def test_el_filtro_fuera_de_sector_se_combina_con_los_demas():
+    from app.servicios.tablero import _pasa_filtros
+
+    fila = {
+        "fuera_asignacion": False, "origen": "alta_rapida",
+        "posible_error_carga": None, "sku": "999", "descripcion": "Pack",
+    }
+
+    assert _pasa_filtros(fila, {"solo_agregados": True})
+    assert not _pasa_filtros(fila, {"solo_fuera_sector": True})
+    fila["fuera_asignacion"] = True
+    assert _pasa_filtros(fila, {"solo_agregados": True, "solo_fuera_sector": True})
+
+
+def test_el_tablero_viaja_comprimido(cliente, proyecto):
+    importar(cliente, proyecto["id"])
+
+    respuesta = cliente.get(
+        f"/api/proyectos/{proyecto['id']}/tablero",
+        headers={"Accept-Encoding": "gzip"},
+    )
+
+    assert respuesta.headers.get("content-encoding") == "gzip"
+    assert respuesta.json()["filas"]
+
+
+def test_los_codigos_de_cada_articulo_se_buscan_con_indice(cliente):
+    plan = cliente.app.state.con.execute(
+        "EXPLAIN QUERY PLAN SELECT codigo FROM codigo_barras WHERE articulo_id = 1"
+    ).fetchall()
+
+    assert "ix_codigo_barras_articulo" in str([tuple(paso) for paso in plan])
+
+
+def test_con_el_conteo_abierto_solo_se_recuenta_un_grupo_terminado(cliente, proyecto):
+    importar(cliente, proyecto["id"])
+    con = cliente.app.state.con
+    con.execute("UPDATE articulo SET grupo = 'G1'")
+    con.commit()
+    ids = [f["id"] for f in con.execute("SELECT id FROM articulo ORDER BY id").fetchall()]
+    url = f"/api/proyectos/{proyecto['id']}/pasadas"
+
+    respuesta = cliente.post(url, json={"articulo_ids": ids[:1]})
+
+    assert respuesta.status_code == 400
+    assert "G1 (faltan" in respuesta.json()["detail"]
+
+
+def test_marcar_para_ajuste_cuenta_en_el_tablero_mientras_haya_diferencia(cliente, proyecto):
+    importar(cliente, proyecto["id"])
+    con = cliente.app.state.con
+    articulo = con.execute("SELECT id FROM articulo ORDER BY id LIMIT 1").fetchone()["id"]
+    url = f"/api/proyectos/{proyecto['id']}/ajuste/{articulo}"
+
+    assert cliente.put(url, json={"marcado": True}).status_code == 200
+
+    datos = cliente.get(f"/api/proyectos/{proyecto['id']}/tablero").json()
+    assert [f["marcado_ajuste"] for f in datos["filas"] if f["id"] == articulo] == [True]
+    # Sin contar no hay diferencia que ajustar.
+    assert datos["resumen"]["para_ajuste"] == 0
+
+    assert cliente.put(url, json={"marcado": False}).status_code == 200
+    assert con.execute("SELECT COUNT(*) FROM ajuste").fetchone()[0] == 0
+    assert cliente.put(url, json={"marcado": "si"}).status_code == 400
+    ajeno = f"/api/proyectos/{proyecto['id']}/ajuste/999999"
+    assert cliente.put(ajeno, json={"marcado": True}).status_code == 404
+
+
+def test_a_un_recuento_abierto_se_le_suman_articulos(cliente, proyecto):
+    importar(cliente, proyecto["id"])
+    con = cliente.app.state.con
+    con.execute("UPDATE articulo SET grupo = NULL")
+    con.commit()
+    ids = [f["id"] for f in con.execute("SELECT id FROM articulo ORDER BY id").fetchall()]
+    base = f"/api/proyectos/{proyecto['id']}/pasadas"
+    recuento = cliente.post(base, json={"articulo_ids": ids[:1]}).json()["id"]
+    url = f"{base}/{recuento}/articulos"
+
+    respuesta = cliente.post(url, json={"articulo_ids": ids[:2]})
+
+    assert respuesta.json() == {"cantidad_sku": 2}
+    assert [a["id"] for a in cliente.get(url).json()] and not any(
+        a["contado"] for a in cliente.get(url).json()
+    )
+    assert cliente.post(url, json={"articulo_ids": [999999]}).status_code == 400
+    assert cliente.post(f"{base}/1/articulos", json={"articulo_ids": ids}).status_code == 400
+
+
+def test_dos_operarios_pueden_recontar_la_misma_ubicacion(cliente, proyecto):
+    importar(cliente, proyecto["id"])
+    con = cliente.app.state.con
+    con.execute("UPDATE articulo SET grupo = NULL")
+    con.commit()
+    articulo = con.execute("SELECT id, ubicacion FROM articulo LIMIT 1").fetchone()
+    recuento = cliente.post(
+        f"/api/proyectos/{proyecto['id']}/pasadas",
+        json={"articulo_ids": [articulo["id"]]},
+    ).json()["id"]
+
+    for nombre in ("Pablo", "Andrea"):
+        operario = cliente.post("/api/operarios", json={"nombre": nombre}).json()
+        respuesta = cliente.put(
+            f"/api/proyectos/{proyecto['id']}/operarios/{operario['id']}/asignacion",
+            json={"ubicaciones": [articulo["ubicacion"] or "P-1"], "pasada_id": recuento},
+        )
+        assert respuesta.status_code == 200
+
+
+def test_lo_marcado_para_ajuste_pasa_a_estado_ajuste_y_se_puede_filtrar(cliente, proyecto):
+    importar(cliente, proyecto["id"])
+    con = cliente.app.state.con
+    articulo = con.execute("SELECT id FROM articulo ORDER BY id LIMIT 1").fetchone()["id"]
+    con.execute("UPDATE articulo SET grupo = 'CABLES'")
+    con.execute("UPDATE articulo SET grupo = 'MOTORES' WHERE id = ?", (articulo,))
+    con.execute("INSERT INTO ajuste (articulo_id, fecha) VALUES (?, 'hoy')", (articulo,))
+    con.commit()
+    url = f"/api/proyectos/{proyecto['id']}/tablero"
+
+    # Sin contar sigue sin contar: el ajuste solo pisa lo que está fuera de tolerancia.
+    assert cliente.get(url, params={"estado": "AJUSTE"}).json()["filas"] == []
+
+    ambos = cliente.get(url, params={"grupo": "CABLES\x1fMOTORES"}).json()
+    uno = cliente.get(url, params={"grupo": "MOTORES"}).json()
+    assert len(ambos["filas"]) == con.execute("SELECT COUNT(*) FROM articulo").fetchone()[0]
+    assert [f["id"] for f in uno["filas"]] == [articulo]
+    assert uno["grupos"] == ["CABLES", "MOTORES"]

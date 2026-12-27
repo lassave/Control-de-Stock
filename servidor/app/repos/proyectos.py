@@ -177,6 +177,42 @@ def listar_pasadas(con, proyecto_id):
     return pasadas
 
 
+def exigir_grupos_completos(con, proyecto_id, articulo_ids):
+    """Con el conteo general abierto, solo se recuentan grupos ya terminados.
+
+    Los artículos sin grupo no tienen a qué esperar y pasan.
+    """
+    from app.servicios.tablero import CTE_VIGENTES
+
+    if pasada_general_abierta(con, proyecto_id) is None:
+        return
+
+    marcas = ",".join("?" * len(articulo_ids))
+    faltan = con.execute(
+        CTE_VIGENTES + f"""
+        SELECT a.grupo, COUNT(*) AS sin_contar
+        FROM articulo a
+        LEFT JOIN ultima_pasada u ON u.articulo_id = a.id
+        WHERE a.proyecto_id = ? AND a.fusionado_en IS NULL
+          AND u.articulo_id IS NULL
+          AND a.grupo IN (
+              SELECT grupo FROM articulo WHERE id IN ({marcas}) AND grupo != ''
+          )
+        GROUP BY a.grupo
+        ORDER BY a.grupo
+        """,
+        (proyecto_id, *articulo_ids),
+    ).fetchall()
+    if faltan:
+        detalle = ", ".join(
+            f"{fila['grupo']} (faltan {fila['sin_contar']})" for fila in faltan
+        )
+        raise ValueError(
+            f"Todavía no se terminó de contar: {detalle}. "
+            "El recuento se abre cuando el grupo está completo."
+        )
+
+
 def abrir_pasada(con, proyecto_id, articulo_ids):
     """Abre un recuento nuevo con esos SKU marcados en `pasada_item`.
 
@@ -210,6 +246,55 @@ def abrir_pasada(con, proyecto_id, articulo_ids):
     pasada["es_parcial"] = True
     pasada["cantidad_sku"] = len(pasada_item_repo.de_pasada(con, pasada_id))
     return pasada
+
+
+def agregar_a_recuento(con, proyecto_id, pasada_id, articulo_ids):
+    """Suma SKU a un recuento ya abierto, sin tocar lo que tenía."""
+    pasada = obtener_pasada(con, proyecto_id, pasada_id)
+    if pasada is None or not pasada_item_repo.es_parcial(con, pasada_id):
+        raise ValueError(f"No existe el recuento {pasada_id} en este proyecto")
+    if pasada["estado"] != "abierta":
+        raise ValueError("Ese recuento ya está cerrado")
+    if not articulo_ids:
+        raise ValueError("Hay que marcar al menos un SKU para el recuento")
+
+    propios = {
+        fila["id"] for fila in con.execute(
+            "SELECT id FROM articulo WHERE proyecto_id = ?", (proyecto_id,)
+        ).fetchall()
+    }
+    if any(articulo_id not in propios for articulo_id in articulo_ids):
+        raise ValueError("Hay un SKU que no es de este proyecto")
+
+    with con:
+        for articulo_id in articulo_ids:
+            con.execute(
+                "INSERT OR IGNORE INTO pasada_item (pasada_id, articulo_id) VALUES (?, ?)",
+                (pasada_id, articulo_id),
+            )
+    return len(pasada_item_repo.de_pasada(con, pasada_id))
+
+
+def articulos_de_recuento(con, pasada_id):
+    """Cada SKU del recuento, con dónde está y si ya se recontó ahí."""
+    filas = con.execute(
+        """
+        SELECT a.id, a.ubicacion, a.grupo, EXISTS(
+            SELECT 1 FROM conteo c
+            WHERE c.pasada_id = i.pasada_id AND c.articulo_id = a.id
+              AND c.anula_uuid IS NULL
+              AND c.uuid NOT IN (
+                  SELECT anula_uuid FROM conteo WHERE anula_uuid IS NOT NULL
+              )
+        ) AS contado
+        FROM pasada_item i
+        JOIN articulo a ON a.id = i.articulo_id
+        WHERE i.pasada_id = ?
+        ORDER BY a.ubicacion, a.id
+        """,
+        (pasada_id,),
+    ).fetchall()
+    return [{**dict(fila), "contado": bool(fila["contado"])} for fila in filas]
 
 
 def borrar_pasada(con, proyecto_id, pasada_id):

@@ -5,6 +5,10 @@ from app.repos import asignaciones, proyectos
 SIN_CONTAR = "SIN CONTAR"
 CONSOLIDADO = "CONSOLIDADO"
 A_RECONTAR = "A RECONTAR"
+# Fuera de tolerancia y ya designado para ajustar: no se recuenta más.
+AJUSTE = "AJUSTE"
+# Separa los valores de un filtro que admite varios; no aparece en un Excel.
+SEPARADOR = "\x1f"
 
 
 def estado_de(dif, stock, pct, min_abs, hubo_conteo):
@@ -119,6 +123,7 @@ def _consulta_base():
             a.id, a.id_orden, a.tipo, a.material, a.sku, a.descripcion,
             a.grupo, a.ubicacion, a.unidad, a.stock_sistema, a.costo_unitario,
             a.origen,
+            EXISTS(SELECT 1 FROM ajuste j WHERE j.articulo_id = a.id) AS marcado_ajuste,
             (
                 SELECT v2.ubicacion_real
                 FROM vigentes v2
@@ -193,6 +198,8 @@ def _armar_fila(fila, proyecto, asignados):
         parece_error_de_carga(total, fila["stock_sistema"])
         if estado == A_RECONTAR else None
     )
+    if estado == A_RECONTAR and fila["marcado_ajuste"]:
+        estado = AJUSTE
 
     return {
         "id": fila["id"],
@@ -228,19 +235,29 @@ def _armar_fila(fila, proyecto, asignados):
         "fecha": fila["fecha"],
         "observaciones": fila["observaciones"],
         "origen": fila["origen"],
+        "marcado_ajuste": bool(fila["marcado_ajuste"]),
     }
 
 
 def _pasa_filtros(fila, filtros):
     for campo in ("tipo", "material", "grupo", "ubicacion", "estado"):
         esperado = filtros.get(campo)
-        if esperado and fila[campo] != esperado:
+        if not esperado:
+            continue
+        validos = (
+            esperado.split(SEPARADOR)
+            if campo in ("grupo", "estado") else [esperado]
+        )
+        if fila[campo] not in validos:
             return False
 
     if filtros.get("solo_errores_carga") and not fila["posible_error_carga"]:
         return False
 
     if filtros.get("solo_agregados") and fila["origen"] != "alta_rapida":
+        return False
+
+    if filtros.get("solo_fuera_sector") and not fila["fuera_asignacion"]:
         return False
 
     texto = (filtros.get("texto") or "").strip().lower()
@@ -252,12 +269,70 @@ def _pasa_filtros(fila, filtros):
     return True
 
 
+def _conteos_por_pasada(con, proyecto_id):
+    """Lo que dio cada pasada de cada artículo: el Conteo 1 y los recuentos.
+
+    El «1° recuento» de un artículo es la primera pasada posterior al Conteo 1
+    en la que se lo contó, sea cual sea el número de esa pasada.
+    """
+    filas_ = con.execute(
+        CTE_VIGENTES + """
+        SELECT v.articulo_id, v.pasada_numero, SUM(v.cantidad) AS cantidad,
+               GROUP_CONCAT(v.observaciones, ' | ') AS observaciones
+        FROM vigentes v
+        JOIN articulo a ON a.id = v.articulo_id
+        WHERE a.proyecto_id = ?
+        GROUP BY v.articulo_id, v.pasada_numero
+        ORDER BY v.articulo_id, v.pasada_numero
+        """,
+        (proyecto_id,),
+    ).fetchall()
+    iniciales, recuentos = {}, {}
+    for fila in filas_:
+        if fila["pasada_numero"] == 1:
+            iniciales[fila["articulo_id"]] = fila
+        else:
+            recuentos.setdefault(fila["articulo_id"], []).append(fila)
+    return iniciales, recuentos
+
+
 def filas(con, proyecto_id, filtros=None):
     """Las filas del tablero, ya calculadas y filtradas."""
     proyecto = proyectos.obtener(con, proyecto_id)
     crudas = con.execute(_consulta_base(), (proyecto_id,)).fetchall()
     asignados = asignaciones.asignados_por_articulo(con, proyecto_id)
     resultado = [_armar_fila(fila, proyecto, asignados) for fila in crudas]
+    iniciales, recuentos = _conteos_por_pasada(con, proyecto_id)
+    for fila in resultado:
+        primero = iniciales.get(fila["id"])
+        inicial = None if primero is None else primero["cantidad"]
+        fila["conteo_inicial"] = inicial
+        fila["dif_inicial"] = (
+            None if inicial is None else inicial - fila["stock_sistema"]
+        )
+        fila["observaciones_iniciales"] = (
+            None if primero is None else primero["observaciones"]
+        )
+        fila["recuentos"] = [
+            {
+                "cantidad": pasada["cantidad"],
+                "dif": pasada["cantidad"] - fila["stock_sistema"],
+                "observaciones": pasada["observaciones"],
+            }
+            for pasada in recuentos.get(fila["id"], [])
+        ]
+        # Las del último que anotó algo: un recuento sin comentario no borra
+        # lo que se había dejado escrito antes.
+        fila["observaciones_finales"] = next(
+            (
+                texto for texto in (
+                    [r["observaciones"] for r in reversed(fila["recuentos"])]
+                    + [fila["observaciones_iniciales"]]
+                )
+                if texto
+            ),
+            None,
+        )
 
     if filtros:
         resultado = [fila for fila in resultado if _pasa_filtros(fila, filtros)]
@@ -268,6 +343,17 @@ def filas(con, proyecto_id, filtros=None):
 # Las columnas del tablero que vienen del Excel y pueden faltar, en el orden en que
 # se dibujan. SKU y descripción son obligatorias y no figuran acá.
 COLUMNAS_OPCIONALES = ("tipo", "material", "codigos_de_barra", "grupo", "ubicacion")
+
+
+def grupos(con, proyecto_id):
+    """Todos los grupos del proyecto, filtre lo que filtre el tablero."""
+    return [
+        fila["grupo"] for fila in con.execute(
+            "SELECT DISTINCT grupo FROM articulo WHERE proyecto_id = ? "
+            "AND fusionado_en IS NULL AND grupo != '' ORDER BY grupo",
+            (proyecto_id,),
+        ).fetchall()
+    ]
 
 
 def columnas_con_datos(con, proyecto_id):
@@ -320,6 +406,15 @@ def resumen(con, proyecto_id):
         "sin_contar": total - contados,
         "consolidados": sum(1 for f in todas if f["estado"] == CONSOLIDADO),
         "a_recontar": sum(1 for f in todas if f["estado"] == A_RECONTAR),
+        # Si una línea marcada termina coincidiendo, queda CONSOLIDADO.
+        "para_ajuste": sum(1 for f in todas if f["estado"] == AJUSTE),
+        # De todo el proyecto, para que filtrar no haga aparecer columnas.
+        # Abierto alcanza: las columnas aparecen antes del primer dato.
+        "hay_recuento": con.execute(
+            "SELECT 1 FROM pasada WHERE proyecto_id = ? AND numero > 1",
+            (proyecto_id,),
+        ).fetchone() is not None,
+        "recuentos_max": max((len(f["recuentos"]) for f in todas), default=0),
         "altas_rapidas": sum(1 for f in todas if f["origen"] == "alta_rapida"),
         "posibles_errores_carga": sum(1 for f in todas if f["posible_error_carga"]),
         "avance_pct": round(contados * 100 / total, 1) if total else 0,

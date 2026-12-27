@@ -98,6 +98,34 @@ async def fijar_tolerancia(proyecto_id: int, request: Request):
     return proyectos.obtener(con, proyecto_id)
 
 
+@router.put("/proyectos/{proyecto_id}/ajuste/{articulo_id}")
+async def marcar_para_ajuste(proyecto_id: int, articulo_id: int, request: Request):
+    con = _con(request)
+    cuerpo = await request.json()
+    marcado = cuerpo.get("marcado")
+    if not isinstance(marcado, bool):
+        raise HTTPException(
+            status_code=400, detail="«marcado» tiene que ser verdadero o falso"
+        )
+
+    propio = con.execute(
+        "SELECT 1 FROM articulo WHERE id = ? AND proyecto_id = ?",
+        (articulo_id, proyecto_id),
+    ).fetchone()
+    if propio is None:
+        raise HTTPException(status_code=404, detail="Ese artículo no es del proyecto")
+
+    with con:
+        if marcado:
+            con.execute(
+                "INSERT OR IGNORE INTO ajuste (articulo_id, fecha) VALUES (?, ?)",
+                (articulo_id, reloj.ahora()),
+            )
+        else:
+            con.execute("DELETE FROM ajuste WHERE articulo_id = ?", (articulo_id,))
+    return {"marcado": marcado}
+
+
 @router.get("/proyectos/{proyecto_id}/pasadas")
 def listar_pasadas(proyecto_id: int, request: Request):
     con = _con(request)
@@ -125,11 +153,46 @@ async def abrir_pasada(proyecto_id: int, request: Request):
         raise _no_encontrada(error) from error
 
     try:
+        proyectos.exigir_grupos_completos(con, proyecto_id, articulo_ids)
         return proyectos.abrir_pasada(con, proyecto_id, articulo_ids)
     except ValueError as error:
         if "está cerrado" in str(error):
             raise HTTPException(status_code=409, detail=str(error)) from error
         raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@router.get("/proyectos/{proyecto_id}/pasadas/{pasada_id}/articulos")
+def ver_articulos_de_recuento(proyecto_id: int, pasada_id: int, request: Request):
+    con = _con(request)
+    if proyectos.obtener_pasada(con, proyecto_id, pasada_id) is None:
+        raise HTTPException(
+            status_code=404, detail=f"No existe la pasada {pasada_id} en este proyecto"
+        )
+    return proyectos.articulos_de_recuento(con, pasada_id)
+
+
+@router.post("/proyectos/{proyecto_id}/pasadas/{pasada_id}/articulos")
+async def sumar_a_recuento(proyecto_id: int, pasada_id: int, request: Request):
+    con = _con(request)
+    cuerpo = await request.json()
+
+    articulo_ids = cuerpo.get("articulo_ids")
+    if not isinstance(articulo_ids, list):
+        raise HTTPException(
+            status_code=400, detail="«articulo_ids» tiene que ser una lista"
+        )
+
+    try:
+        proyectos.obtener(con, proyecto_id)
+    except ValueError as error:
+        raise _no_encontrada(error) from error
+
+    try:
+        proyectos.exigir_grupos_completos(con, proyecto_id, articulo_ids)
+        total = proyectos.agregar_a_recuento(con, proyecto_id, pasada_id, articulo_ids)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    return {"cantidad_sku": total}
 
 
 @router.delete("/proyectos/{proyecto_id}/pasadas/{pasada_id}")
@@ -223,17 +286,20 @@ def ver_tablero(
     ubicacion: str = "", estado: str = "", texto: str = "",
     solo_errores_carga: bool = False,
     solo_agregados: bool = False,
+    solo_fuera_sector: bool = False,
 ):
     con = _con(request)
     filtros = _filtros(
         tipo, material, grupo, ubicacion, estado, texto, solo_errores_carga
     )
     filtros["solo_agregados"] = solo_agregados
+    filtros["solo_fuera_sector"] = solo_fuera_sector
     try:
         return {
             "filas": tablero.filas(con, proyecto_id, filtros),
             "resumen": tablero.resumen(con, proyecto_id),
             "columnas_con_datos": tablero.columnas_con_datos(con, proyecto_id),
+            "grupos": tablero.grupos(con, proyecto_id),
         }
     except ValueError as error:
         raise _no_encontrada(error) from error
@@ -446,6 +512,7 @@ def exportar(
     ubicacion: str = "", estado: str = "", texto: str = "",
     solo_errores_carga: bool = False,
     solo_agregados: bool = False,
+    solo_fuera_sector: bool = False,
 ):
     """Exporta lo que el panel está mostrando, con sus mismos filtros.
 
@@ -457,6 +524,7 @@ def exportar(
         tipo, material, grupo, ubicacion, estado, texto, solo_errores_carga
     )
     filtros["solo_agregados"] = solo_agregados
+    filtros["solo_fuera_sector"] = solo_fuera_sector
 
     if tipo_exportacion == "resumen":
         generar = exportacion.resumen_por_sku
