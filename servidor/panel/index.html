@@ -189,6 +189,7 @@
           <button data-subvista="operarios">Operarios</button>
           <button data-subvista="proyecto">Proyecto</button>
           <button data-subvista="usuarios">Usuarios</button>
+          <button data-subvista="respaldo">Copia de seguridad</button>
         </nav>
 
         <div class="config-contenido">
@@ -312,6 +313,29 @@
             <p class="error" id="usuario-nuevo-error"></p>
 
             <ul id="lista-usuarios" class="lista"></ul>
+          </section>
+
+          <section id="vista-respaldo" class="vista oculta">
+            <h2>Copia de seguridad</h2>
+            <p class="ayuda">
+              Descargá una copia completa de la base para guardarla en otra
+              máquina, o restauná una copia si algo salió mal. Restaurar
+              reemplaza todo lo contado hasta ese momento — no se puede
+              deshacer, salvo con otra copia.
+            </p>
+
+            <p>
+              <a id="descargar-respaldo" href="/api/respaldo/descargar" class="boton secundario">
+                Descargar copia de seguridad
+              </a>
+            </p>
+
+            <form id="form-restaurar">
+              <input id="restaurar-archivo" type="file" accept=".db" required>
+              <button class="secundario">Restaurar desde una copia</button>
+            </form>
+            <p class="error" id="restaurar-error"></p>
+            <p class="ayuda" id="restaurar-mensaje"></p>
           </section>
         </div>
       </div>

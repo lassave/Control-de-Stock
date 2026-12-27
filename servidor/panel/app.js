@@ -1119,6 +1119,7 @@ async function cargarEstadoDeAuth() {
   estado.usuarioActual = auth.usuario;
   $("#usuario-logueado").textContent = auth.usuario ?? "";
   $('[data-subvista="usuarios"]').classList.toggle("oculta", auth.rol !== "superusuario");
+  $('[data-subvista="respaldo"]').classList.toggle("oculta", auth.rol !== "superusuario");
 
   const enRecuperacion = !$("#vista-recuperar").classList.contains("oculta");
   if (!auth.logueado && !enRecuperacion) {
@@ -1254,6 +1255,29 @@ function conectarEventosDeAuth() {
     const id = evento.target.dataset.bajaUsuario;
     if (id) darDeBajaUsuario(id);
   });
+
+  $("#form-restaurar").addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    $("#restaurar-error").textContent = "";
+    $("#restaurar-mensaje").textContent = "";
+
+    const archivo = $("#restaurar-archivo").files[0];
+    if (!archivo) return;
+    if (!confirm(
+      "¿Restaurar esta copia? Reemplaza todo lo contado hasta ahora. No se puede deshacer.",
+    )) return;
+
+    const cuerpo = new FormData();
+    cuerpo.append("archivo", archivo);
+
+    try {
+      const resultado = await pedir("/api/respaldo/restaurar", { method: "POST", body: cuerpo });
+      $("#restaurar-mensaje").textContent = resultado.mensaje;
+      $("#form-restaurar").reset();
+    } catch (error) {
+      $("#restaurar-error").textContent = error.message;
+    }
+  });
 }
 
 function dibujarUsuario(cuenta) {
@@ -1305,7 +1329,7 @@ function alternarTema() {
 // pestaña con su propia barra lateral: son las cuatro pantallas de
 // mantenimiento, las que se tocan una vez por inventario y no todo el
 // tiempo como el Tablero.
-const SUBVISTAS_CONFIGURACION = ["maestro", "operarios", "proyecto", "usuarios"];
+const SUBVISTAS_CONFIGURACION = ["maestro", "operarios", "proyecto", "usuarios", "respaldo"];
 let subvistaConfiguracionActual = "maestro";
 
 function mostrarSubvistaConfiguracion(nombre) {

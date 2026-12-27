@@ -618,3 +618,39 @@ def test_el_tablero_muestra_solo_quien_conto_y_no_a_quien_le_tocaba():
     assert "fila.contado_por" in js
     # Los nombres son datos como cualquier otro: se escapan.
     assert "esc(n)" in js[js.index("fila.contado_por"):js.index("fila.contado_por") + 200]
+
+
+def test_copia_de_seguridad_esta_separada_de_importar_maestro():
+    html = (RUTA_PANEL / "index.html").read_text(encoding="utf-8")
+
+    assert 'data-subvista="respaldo"' in html
+    assert 'id="vista-respaldo"' in html
+    # En su propia sección, no como un botón más adentro de "Importar maestro".
+    maestro = html[html.index('id="vista-maestro"'):html.index('id="vista-operarios"')]
+    assert "respaldo" not in maestro.lower()
+
+
+def test_copia_de_seguridad_es_solo_para_el_superusuario():
+    js = (RUTA_PANEL / "app.js").read_text(encoding="utf-8")
+
+    assert '\'[data-subvista="respaldo"]\'' in js
+    linea = js[js.index('[data-subvista="respaldo"]'):]
+    assert 'auth.rol !== "superusuario"' in linea[:200]
+
+
+def test_descargar_copia_de_seguridad_apunta_al_endpoint():
+    html = (RUTA_PANEL / "index.html").read_text(encoding="utf-8")
+
+    assert 'href="/api/respaldo/descargar"' in html
+
+
+def test_restaurar_pide_confirmacion_porque_no_se_puede_deshacer():
+    js = (RUTA_PANEL / "app.js").read_text(encoding="utf-8")
+
+    inicio = js.index('$("#form-restaurar").addEventListener("submit"')
+    funcion = js[inicio:js.index("});", js.index("});", inicio) + 3)]
+
+    assert "confirm(" in funcion
+    assert "no se puede deshacer" in funcion.lower()
+    assert "/api/respaldo/restaurar" in funcion
+    assert "FormData" in funcion
