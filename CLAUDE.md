@@ -12,10 +12,15 @@ Store: abre la tienda y no ejecuta nada. **Siempre el intérprete del venv
 por ruta.**
 
 ```powershell
-# Tests (rápido, sin levantar el servidor)
-.\servidor\.venv\Scripts\python.exe -m pytest .\servidor\tests -q --rootdir .\servidor
+# Tests (rápido, sin levantar el servidor). -n auto los corre en paralelo
+# con pytest-xdist: en una máquina con el antivirus escaneando cada archivo
+# que pytest crea (común en Windows), gran parte del tiempo es esperar al
+# disco, no CPU — de 9:43 a 2:51 en el servidor de Levin, con -n 16 en vez
+# de -n auto (4 núcleos). Probá un número más alto que los núcleos si el
+# disco es el cuello de botella; si no mejora, quedate con -n auto.
+.\servidor\.venv\Scripts\python.exe -m pytest .\servidor\tests -q --rootdir .\servidor -n auto
 
-# Un archivo puntual
+# Un archivo puntual (sin -n: para un solo archivo no vale la pena)
 .\servidor\.venv\Scripts\python.exe -m pytest .\servidor\tests\test_tablero.py -v --rootdir .\servidor
 
 # Tests de la web del celular (JavaScript puro, sin dependencias). Se corren
